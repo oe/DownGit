@@ -4,27 +4,83 @@ body {
   font-family: 'Courier New', Courier, monospace;
   justify-content: center;
   align-items: center;
+  padding: 24px;
+}
+#result {
+  max-width: 560px;
+  line-height: 1.6;
 }
 </style>
 <body>
-  <span id="result">authorizing...</span>
+  <div id="result">authorizing...</div>
 </body>
 <script>
   function saveAccessInfo(acc) {
     const tt = typeof acc === 'string' ? acc : JSON.stringify(acc)
     localStorage.setItem('gh-acc', btoa(tt))
   }
+
+  function renderError(lines, includeHomeLink) {
+    const $result = document.getElementById('result')
+    $result.textContent = ''
+
+    const title = document.createElement('b')
+    title.textContent = 'Error'
+    $result.appendChild(title)
+
+    lines.forEach(function (line) {
+      if (!line) return
+      $result.appendChild(document.createElement('br'))
+      $result.appendChild(document.createTextNode(line))
+    })
+
+    if (includeHomeLink) {
+      $result.appendChild(document.createElement('br'))
+      $result.appendChild(document.createTextNode('please '))
+      const link = document.createElement('a')
+      link.href = '/'
+      link.textContent = 'back to home'
+      $result.appendChild(link)
+      $result.appendChild(document.createTextNode(' and auth again'))
+    }
+  }
+
+  function getSafeReturnUrl() {
+    try {
+      const saved = sessionStorage.getItem('gh-auth-return-url')
+      sessionStorage.removeItem('gh-auth-return-url')
+      if (saved && saved.indexOf(location.origin) === 0) {
+        return saved
+      }
+    } catch (e) {
+      // ignore storage errors
+    }
+    return location.origin
+  }
+
   async function main () {
     const query = new URLSearchParams(location.search)
-    const $result = document.getElementById('result')
     if (query.get('error')) {
-      $result.innerHTML = `<b>Error</b><br>${query.get('error')}<br>${query.get('error_description')}`
+      renderError([
+        query.get('error'),
+        query.get('error_description')
+      ], true)
       return
     }
+
+    const expectedState = localStorage.getItem('gh-salt')
+    const returnedState = query.get('state')
+    if (expectedState && returnedState && expectedState !== returnedState) {
+      renderError([
+        'OAuth state mismatch. Please retry authorization.'
+      ], true)
+      return
+    }
+
     const body = {
       appName: 'downGit',
       code: query.get('code'),
-      state: localStorage.getItem('gh-salt')
+      state: returnedState || expectedState
     }
     try {
       // check gh-auth-worker.js for serverside implement
@@ -38,21 +94,22 @@ body {
       
       if (result && result.access_token) {
         saveAccessInfo(result)
-        location.href = location.origin
+        localStorage.removeItem('gh-salt')
+        try {
+          sessionStorage.setItem('gh-auth-just-succeeded', '1')
+        } catch (e) {}
+        location.href = getSafeReturnUrl()
         return
       }
-      $result.innerHTML = `
-      <b>Error</b> <br>
-      failed to auth github ${result && result.error_description || ''}<br>
-      please <a href="/">back to home</a> and auth again
-      `
+      renderError([
+        'failed to auth github ' + (result && result.error_description ? result.error_description : '')
+      ], true)
       console.warn('auth failed', result)
     } catch (e) {
-      $result.innerHTML = `
-      <b>Error</b> <br>
-      failed to auth github, it's likely to be a network issue<br>
-      please reload this page and try a gain
-      `
+      renderError([
+        "failed to auth github, it's likely to be a network issue",
+        'please reload this page and try again'
+      ], false)
       console.warn(e)
     }
   }

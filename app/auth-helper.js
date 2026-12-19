@@ -21,11 +21,33 @@ function getRandomState() {
   return key
 }
 
+function saveAuthReturnUrl(url) {
+  try {
+    sessionStorage.setItem('gh-auth-return-url', url || location.href)
+  } catch (e) {
+    // ignore storage errors in private mode
+  }
+}
+
+function clearAccessInfo() {
+  try {
+    localStorage.removeItem('gh-acc')
+  } catch (e) {
+    // ignore storage errors
+  }
+}
+
 /** return {access_token, token_type, scope}  */
 function getAccessInfo () { 
   const acc = localStorage.getItem('gh-acc')
   if (!acc) return null
-  return JSON.parse(atob(acc))
+  try {
+    return JSON.parse(atob(acc))
+  } catch (e) {
+    console.warn('Corrupted gh-acc in localStorage, clearing it.', e)
+    clearAccessInfo()
+    return null
+  }
 }
 
 function getAccessToken () {
@@ -35,7 +57,7 @@ function getAccessToken () {
 
 function getCurrentUser() {
   const acc = getAccessInfo()
-  if (!acc) return Promise.resolve({status: 'info', message: 'not auth yet'})
+  if (!acc) return Promise.resolve({status: 'info', message: 'not auth yet', isAuthed: false})
   return fetch('https://api.github.com/user', {
     headers: {
       'Accept': 'application/json',
@@ -45,13 +67,14 @@ function getCurrentUser() {
     if (res.status <= 304) return res.json();
     return false
   }).then(res => {
-    if (!res) return {status: 'danger', message: 'auth expired'}
+    if (!res) return {status: 'danger', message: 'auth expired', isAuthed: false, isExpired: true}
     return {
       status: 'success',
-      message: `auth as ${res.login}: ${acc.scope ? 'public and private repos' : 'public repos only'}`
+      message: `auth as ${res.login}: ${acc.scope ? 'public and private repos' : 'public repos only'}`,
+      isAuthed: true
     }
   }).catch((err) => {
     console.warn(err)
-    return {status: 'danger',  message: 'network error'}
+    return {status: 'danger', message: 'network error', isAuthed: false}
   })
 }
