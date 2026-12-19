@@ -1,43 +1,95 @@
-﻿<div class="home">
-<div class="text-center">
+<div class="home">
+<div class="text-center home-container">
 
     <div class="vertical-space"></div>
     <h1><a href="https://downgit.evecalm.com/">DownGit</a></h1>
     <div class="center-row"></div>
     <h4>Create GitHub Resource Download Link</h4>
     <div class="gh-auth">
-        <span data-tooltip="tooltip" data-toggle="modal" data-target="#auth-modal" data-placement="bottom" title="Auth with github to increase downloading limit">
+        <span data-tooltip="tooltip" ng-click="openAuthModal('header')" data-placement="bottom" title="Auth with github to increase downloading limit">
             Github Auth <small ng-class="'text-' + authStatus.status">({{authStatus.message}})</small>
         </span>
     </div>
 
     <div class="vertical-space"></div>
     <div class="col-md-6 center-row">
-        <input name="url" type="url" placeholder="GitHub File or Directory Link" class="form-control" ng-model="url" ng-keypress="catchEnter($event)"></input>
+        <input name="url" type="url" placeholder="GitHub File or Directory Link" class="form-control" ng-model="url" ng-keypress="catchEnter($event)">
     </div>
     <div class="btn-group center-row">
-        <button type="button" class="btn btn-default" ng-click="download()">Download</button>
+        <button type="button" class="btn btn-default" ng-click="download()" ng-disabled="isProcessing.val">Download</button>
         <button type="button" class="btn btn-default" ng-click="createDownLink()">Create Download Link</button>
     </div>
-    
+
+    <div class="col-md-6 center-row" ng-show="rateLimitHit">
+        <div class="alert alert-warning rate-limit-banner" role="alert">
+            GitHub API rate limit reached (60 requests/hr for anonymous access).
+            <a href="" ng-click="openAuthModal('rate_limit_banner')"><strong>Sign in with GitHub Auth</strong></a>
+            to unlock 5,000 requests/hr.
+        </div>
+    </div>
     
     <div ng-show="isProcessing.val">
         <div class="vertical-space"></div>
-        <img class="processing-img" src="res/images/processing.gif" />
+        <img class="processing-img" src="res/images/processing.gif" alt="Processing..." />
         <p>Downloaded {{downloadedFiles.val}} of {{totalFiles.val}} files</p>
     </div>
-    
+
+    <div class="col-md-6 center-row" ng-show="showDownloadPromo && (isProcessing.val || downloadCompleted)">
+        <div class="promo-banner text-left">
+            <button type="button" class="close promo-close" aria-label="Close" ng-click="dismissDownloadPromo()">
+                <span aria-hidden="true">&times;</span>
+            </button>
+            <div class="promo-badge">
+                <span ng-show="isProcessing.val">Packaging ZIP</span>
+                <span ng-show="!isProcessing.val && downloadCompleted">Download ready</span>
+                &middot; Local-first by forthink
+            </div>
+            <div class="promo-body">
+                <strong>{{activePromo.headline}}</strong>
+                Try <a ng-href="{{activePromo.url}}" target="_blank" rel="noopener noreferrer" ng-click="trackPromo('download_card', activePromo.slug)"><strong>{{activePromo.name}}</strong></a> — {{activePromo.desc}}
+                <a class="promo-cta" ng-href="{{activePromo.url}}" target="_blank" rel="noopener noreferrer" ng-click="trackPromo('download_card', activePromo.slug)">Open &rarr;</a>
+            </div>
+        </div>
+    </div>
     
     <div class="col-md-6 center-row" ng-show="downUrl">
         <div class="vertical-space"></div>
-        <textarea class="form-control download-link-box" ng-model="downUrl" ></textarea>
+        <textarea class="form-control download-link-box" ng-model="downUrl"></textarea>
+    </div>
+
+    <div class="forthink-matrix container">
+        <div class="matrix-header">
+            <span class="matrix-title">More local-first tools from <strong>forthink</strong></span>
+            <span class="matrix-subtitle">Runs in your browser &middot; No account required</span>
+        </div>
+        <div class="row matrix-grid">
+            <div class="col-xs-12 col-sm-6 col-md-3" ng-repeat="tool in footerTools">
+                <a class="matrix-card text-left" ng-href="{{tool.url}}" target="_blank" rel="noopener noreferrer" ng-click="trackPromo('footer_grid', tool.slug)">
+                    <div class="matrix-card-top">
+                        <span class="matrix-card-name">{{tool.name}}</span>
+                        <span class="matrix-card-tag">{{tool.tag}}</span>
+                    </div>
+                    <p class="matrix-card-desc">{{tool.desc}}</p>
+                </a>
+            </div>
+        </div>
+        <div class="matrix-links">
+            <span ng-if="isChinese">
+                实用英语练习：<a ng-href="{{inwordsFooterUrl}}" target="_blank" rel="noopener noreferrer" ng-click="trackPromo('footer_grid', 'inwords')">Inwords · 言途 &rarr;</a>
+                &nbsp;&middot;&nbsp;
+            </span>
+            <a ng-href="{{forthinkAppsUrl}}" target="_blank" rel="noopener noreferrer" ng-click="trackPromo('footer_grid', 'forthink-apps')">All 11 apps on forthink &rarr;</a>
+            &nbsp;&middot;&nbsp;
+            <a ng-href="{{forthinkDonateUrl}}" target="_blank" rel="noopener noreferrer" ng-click="trackPromo('footer_grid', 'forthink-donate')">Support</a>
+        </div>
     </div>
     
-    <div class="vertical-space"></div>
     <div class="footer">
-        <a target="_blank" href="https://github.com/MinhasKamal/DownGit">DownGit</a> by <a target="_blank" href="https://github.com/MinhasKamal">Minhas Kamal</a>
-        and enhanced by <a href="https://github.com/oe/DownGit" target="_blank">Saiya</a>
+        <a target="_blank" rel="noopener noreferrer" href="https://github.com/MinhasKamal/DownGit">DownGit</a> by <a target="_blank" rel="noopener noreferrer" href="https://github.com/MinhasKamal">Minhas Kamal</a>
+        and enhanced by <a href="https://github.com/oe/DownGit" target="_blank" rel="noopener noreferrer">Saiya</a>
+        &middot; Part of <a ng-href="{{forthinkAppsUrl}}" target="_blank" rel="noopener noreferrer" ng-click="trackPromo('footer_grid', 'forthink-apps')">forthink</a>
     </div>
+
     <div class="modal fade" id="auth-modal" tabindex="-1" role="dialog" aria-labelledby="myModalLabel">
         <div class="modal-dialog" role="document">
             <div class="modal-content">
@@ -61,15 +113,14 @@
                     </div>
                     <hr>
                     <small>
-                        <b>you don't have to auth with github if you download github files successfully</b><br>
-                        with github auth, you can authorize <b>DownGit</b> more github API requests rate<br>
-                        see <a href="https://docs.github.com/en/rest/overview/resources-in-the-rest-api#rate-limiting">github docs</a> for more details</a><br>
-                        your github access_token store locally encrypted<br>
-                        I don't  have enough money to buy a server to store your token 😂
-
+                        <b>You don't have to auth with GitHub if your downloads succeed without hitting rate limits.</b><br>
+                        With GitHub Auth, you get up to 5,000 GitHub API requests/hour (vs. 60/hour anonymous).<br>
+                        See <a href="https://docs.github.com/en/rest/overview/resources-in-the-rest-api#rate-limiting" target="_blank" rel="noopener noreferrer">GitHub docs</a> for more details.<br>
+                        Your GitHub <code>access_token</code> is stored only in your browser's <code>localStorage</code> (never saved on any server).
                     </small>
                 </div>
                 <div class="modal-footer">
+                    <button type="button" class="btn btn-link pull-left text-danger" ng-show="authStatus.isAuthed || authStatus.isExpired" ng-click="signOut()">Sign out</button>
                     <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
                     <button type="button" class="btn btn-primary" ng-click="startAuth()">Start to auth</button>
                 </div>
