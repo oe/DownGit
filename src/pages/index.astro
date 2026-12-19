@@ -1,0 +1,10 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { DownGitApp } from '../components/DownGitApp';
+import StaticSections from '../components/StaticSections.astro';
+---
+
+<BaseLayout>
+  <DownGitApp client:load />
+  <StaticSections />
+</BaseLayout>

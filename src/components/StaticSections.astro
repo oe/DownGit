@@ -1,0 +1,227 @@
+---
+import {
+  buildUtmUrl,
+  FORTHINK_APPS_BASE,
+  FORTHINK_DONATE_BASE,
+  INWORDS_TOOL,
+  TIER1_TOOLS
+} from '../lib/promos';
+
+const siteHref = Astro.site ? Astro.site.href : 'https://downgit.evecalm.com/';
+const bookmarkletHref = `javascript:void(window.open('${siteHref}#/home?url='+encodeURIComponent(location.href),'_blank'))`;
+
+const faqs = [
+  {
+    q: 'How do I download a single folder from GitHub without cloning the whole repository?',
+    a: 'Copy the GitHub folder URL from your browser address bar (for example, a /tree/branch/folder link on GitHub), paste it into DownGit, and click Download ZIP. DownGit fetches only that directory via the GitHub API and packages it into a ZIP file directly in your browser.'
+  },
+  {
+    q: 'Why did I hit the GitHub API rate limit, and how do I fix it?',
+    a: 'GitHub limits unauthenticated API requests to 60 per hour per IP address. Click GitHub Auth in the top bar to sign in with GitHub (public repos only is enough) and immediately raise your limit to 5,000 requests per hour. Your current download link is preserved automatically.'
+  },
+  {
+    q: 'Can DownGit download folders from private GitHub repositories?',
+    a: 'Yes. Open GitHub Auth, select "Public and private repos" (which requests the repo scope), and authorize. DownGit fetches private files securely via the GitHub Git Blobs API directly from your browser without sending files through any third-party server.'
+  },
+  {
+    q: 'How do shareable direct download links and URL parameters work?',
+    a: 'DownGit supports shareable hash URLs with url, fileName, and rootDirectory parameters (true, false, or a custom folder name) on the #/home route. All legacy DownGit links continue to work 100% unchanged.'
+  },
+  {
+    q: 'Is DownGit safe and private? Where is my GitHub token stored?',
+    a: 'DownGit is local-first. Files are downloaded from GitHub directly into your browser memory and zipped client-side. If you use GitHub Auth, your access token is stored solely in your browser localStorage and can be removed at any time via Sign out.'
+  },
+  {
+    q: 'Can I preview and choose specific files before downloading a GitHub folder?',
+    a: 'Yes. Click Preview Files to load the directory tree with file sizes and path search, then check or uncheck individual files or subfolders before clicking Download Selected.'
+  }
+];
+---
+
+<main class="mx-auto w-full max-w-5xl flex-1 px-4 pb-12 sm:px-6">
+  <!-- How It Works -->
+  <section aria-labelledby="how-it-works-heading" class="mt-8 border-t border-neutral-200/80 pt-10 dark:border-neutral-800/80">
+    <h2 id="how-it-works-heading" class="text-base font-semibold tracking-tight text-neutral-900 dark:text-neutral-100">
+      How to download a GitHub folder in 3 steps
+    </h2>
+    <ol class="mt-4 grid gap-4 sm:grid-cols-3">
+      <li class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#141414]">
+        <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-neutral-900 text-[11px] font-semibold text-white dark:bg-neutral-200 dark:text-neutral-950">1</span>
+        <h3 class="mt-2.5 text-sm font-medium text-neutral-900 dark:text-neutral-100">Copy the GitHub URL</h3>
+        <p class="mt-1 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
+          Open any folder, file, or repository on GitHub (supports <code class="font-mono">main</code>, <code class="font-mono">master</code>, and branches with <code class="font-mono">/</code>) and copy its link.
+        </p>
+      </li>
+      <li class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#141414]">
+        <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-neutral-900 text-[11px] font-semibold text-white dark:bg-neutral-200 dark:text-neutral-950">2</span>
+        <h3 class="mt-2.5 text-sm font-medium text-neutral-900 dark:text-neutral-100">Preview or download directly</h3>
+        <p class="mt-1 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
+          Click <strong class="font-medium text-neutral-800 dark:text-neutral-200">Download ZIP</strong> immediately, or click <strong class="font-medium text-neutral-800 dark:text-neutral-200">Preview Files</strong> to inspect sizes, search paths, and pick specific files.
+        </p>
+      </li>
+      <li class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#141414]">
+        <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-neutral-900 text-[11px] font-semibold text-white dark:bg-neutral-200 dark:text-neutral-950">3</span>
+        <h3 class="mt-2.5 text-sm font-medium text-neutral-900 dark:text-neutral-100">Save ZIP or share link</h3>
+        <p class="mt-1 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
+          Files are fetched concurrently and zipped locally in your browser—or generate a reusable link for docs and READMEs.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <!-- Key Advantages & Bookmarklet -->
+  <section aria-labelledby="features-heading" class="mt-8 grid gap-4 sm:grid-cols-2">
+    <div class="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#141414]">
+      <h2 id="features-heading" class="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+        Built for speed &amp; privacy
+      </h2>
+      <ul class="mt-3 space-y-2 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
+        <li><strong class="font-medium text-neutral-900 dark:text-neutral-200">1-call Git Trees API:</strong> Resolves entire subdirectories in a single GitHub API request instead of burning quota per folder.</li>
+        <li><strong class="font-medium text-neutral-900 dark:text-neutral-200">Concurrent &amp; cancellable:</strong> Streams 6 files in parallel with live byte progress and one-click cancellation.</li>
+        <li><strong class="font-medium text-neutral-900 dark:text-neutral-200">Private repos supported:</strong> Uses the GitHub Git Blobs API when authenticated with <code class="font-mono">repo</code> scope—zero server relays.</li>
+      </ul>
+    </div>
+
+    <div class="flex flex-col justify-between rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#141414]">
+      <div>
+        <h2 class="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+          One-click GitHub Bookmarklet
+        </h2>
+        <p class="mt-2 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
+          Drag this button to your browser&apos;s bookmarks bar. Whenever you&apos;re browsing a folder on GitHub, click it to open that folder directly in DownGit.
+        </p>
+      </div>
+      <div class="mt-4 flex items-center gap-3">
+        <a
+          href={bookmarkletHref}
+          class="inline-flex cursor-grab items-center gap-1.5 rounded-lg border border-dashed border-neutral-300 bg-neutral-50 px-3.5 py-2 text-xs font-medium text-neutral-800 transition hover:border-neutral-400 hover:bg-neutral-100 hover:text-neutral-950 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:border-neutral-500 dark:hover:bg-neutral-800 dark:hover:text-white"
+          title="Drag this button to your bookmarks bar"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-3.5 w-3.5">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" x2="12" y1="15" y2="3" />
+          </svg>
+          DownGit This Folder
+        </a>
+        <span class="text-[11px] text-neutral-400 dark:text-neutral-500">Drag to bookmarks bar</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ (Static HTML for SEO & AEO) -->
+  <section aria-labelledby="faq-heading" class="mt-10 border-t border-neutral-200/80 pt-10 dark:border-neutral-800/80">
+    <h2 id="faq-heading" class="text-base font-semibold tracking-tight text-neutral-900 dark:text-neutral-100">
+      Frequently Asked Questions
+    </h2>
+    <div class="mt-4 divide-y divide-neutral-200 rounded-xl border border-neutral-200 bg-white dark:divide-neutral-800 dark:border-neutral-800 dark:bg-[#141414]">
+      {faqs.map((item) => (
+        <details class="group p-4 sm:px-5">
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-neutral-900 transition hover:text-neutral-600 dark:text-neutral-100 dark:hover:text-neutral-300">
+            <span>{item.q}</span>
+            <span class="shrink-0 text-neutral-400 transition group-open:rotate-45">+</span>
+          </summary>
+          <p class="mt-2.5 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
+            {item.a}
+          </p>
+        </details>
+      ))}
+    </div>
+  </section>
+
+  <!-- forthink Product Matrix -->
+  <section aria-labelledby="forthink-heading" class="mt-12 border-t border-neutral-200/80 pt-10 dark:border-neutral-800/80">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <div>
+        <h2 id="forthink-heading" class="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+          More local-first tools from forthink
+        </h2>
+        <p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+          Small focused web tools &amp; browser extensions &middot; Runs in your browser &middot; No account required
+        </p>
+      </div>
+      <div class="flex items-center gap-3 text-xs font-medium">
+        <a
+          href={buildUtmUrl(FORTHINK_APPS_BASE, 'footer_grid', 'forthink-apps')}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-promo-slot="footer_grid"
+          data-promo-slug="forthink-apps"
+          class="text-neutral-700 underline decoration-neutral-300 underline-offset-4 transition hover:text-neutral-950 hover:decoration-neutral-900 dark:text-neutral-300 dark:decoration-neutral-700 dark:hover:text-white dark:hover:decoration-neutral-300"
+        >
+          All 11 apps &rarr;
+        </a>
+        <a
+          href={buildUtmUrl(FORTHINK_DONATE_BASE, 'footer_grid', 'forthink-donate')}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-promo-slot="footer_grid"
+          data-promo-slug="forthink-donate"
+          class="text-neutral-500 transition hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-200"
+        >
+          Support
+        </a>
+      </div>
+    </div>
+
+    <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {TIER1_TOOLS.map((tool) => (
+        <a
+          href={buildUtmUrl(tool.baseUrl, 'footer_grid', tool.slug)}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-promo-slot="footer_grid"
+          data-promo-slug={tool.slug}
+          class="group flex flex-col justify-between rounded-xl border border-neutral-200 bg-white p-3.5 transition hover:border-neutral-300 hover:bg-neutral-50 dark:border-neutral-800 dark:bg-[#141414] dark:hover:border-neutral-700 dark:hover:bg-neutral-900"
+        >
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-medium text-neutral-900 dark:text-neutral-100">
+                {tool.name}
+              </span>
+              <span class="rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] font-medium text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
+                {tool.tag}
+              </span>
+            </div>
+            <p class="mt-1.5 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
+              {tool.desc}
+            </p>
+          </div>
+        </a>
+      ))}
+    </div>
+
+    <div id="zh-inwords-link" class="mt-3 hidden text-xs text-neutral-500 dark:text-neutral-400">
+      实用英语练习（工作 / AI 对话 / 面试）：
+      <a
+        href={buildUtmUrl(INWORDS_TOOL.baseUrl, 'footer_grid', INWORDS_TOOL.slug)}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-promo-slot="footer_grid"
+        data-promo-slug={INWORDS_TOOL.slug}
+        class="font-medium text-neutral-800 underline decoration-neutral-400 underline-offset-2 hover:text-neutral-950 dark:text-neutral-200 dark:decoration-neutral-600 dark:hover:text-white"
+      >
+        {INWORDS_TOOL.name} &rarr;
+      </a>
+    </div>
+  </section>
+</main>
+
+<footer class="border-t border-neutral-200/80 py-6 text-center text-xs text-neutral-500 dark:border-neutral-800/80 dark:text-neutral-400">
+  <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-x-2 gap-y-1 px-4">
+    <span>
+      <a href="https://github.com/MinhasKamal/DownGit" target="_blank" rel="noopener noreferrer" class="hover:text-neutral-900 dark:hover:text-neutral-200">DownGit</a>
+      by <a href="https://github.com/MinhasKamal" target="_blank" rel="noopener noreferrer" class="hover:text-neutral-900 dark:hover:text-neutral-200">Minhas Kamal</a>
+    </span>
+    <span>&middot;</span>
+    <span>
+      Enhanced by <a href="https://github.com/oe/DownGit" target="_blank" rel="noopener noreferrer" class="hover:text-neutral-900 dark:hover:text-neutral-200">Saiya</a>
+    </span>
+    <span>&middot;</span>
+    <span>
+      Part of <a href={buildUtmUrl(FORTHINK_APPS_BASE, 'footer_grid', 'forthink-apps')} target="_blank" rel="noopener noreferrer" data-promo-slot="footer_grid" data-promo-slug="forthink-apps" class="hover:text-neutral-900 dark:hover:text-neutral-200">forthink</a>
+    </span>
+    <span>&middot;</span>
+    <a href="/llms.txt" class="hover:text-neutral-900 dark:hover:text-neutral-200">llms.txt</a>
+  </div>
+</footer>
