@@ -1,0 +1,26 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import SubpageHeader from '../SubpageHeader.astro';
+import { DownGitApp } from '../DownGitApp';
+import HomeFooter from '../HomeFooter.astro';
+import StaticSections from '../StaticSections.astro';
+import { getClientCopy, type Locale } from '../../i18n';
+import { getLocalizedTier1Tools } from '../../lib/promos';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = 'en' } = Astro.props;
+const clientCopy = getClientCopy(locale);
+const localizedPromos = getLocalizedTier1Tools(locale);
+---
+
+<BaseLayout locale={locale} includeHreflang={true} preconnectGitHub={true}>
+  <SubpageHeader locale={locale} active="home" routeSuffix="/" showAuth={true} />
+  <main class="flex-1">
+    <DownGitApp client:load locale={locale} copy={clientCopy} promos={localizedPromos} />
+    <StaticSections locale={locale} />
+  </main>
+  <HomeFooter locale={locale} />
+</BaseLayout>

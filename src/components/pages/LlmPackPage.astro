@@ -1,0 +1,105 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import SubpageHeader from '../SubpageHeader.astro';
+import { LlmPackApp } from '../LlmPackApp';
+import { getLocalePath, getSubpageCopy, LOCALE_META, type Locale } from '../../i18n';
+import { getToolsCopy } from '../../i18n/tools';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = 'en' } = Astro.props;
+const sub = getSubpageCopy(locale);
+const t = getToolsCopy(locale).llmPack;
+const meta = LOCALE_META[locale];
+
+const routeSuffix = '/tools/llm-pack/';
+const siteBase = Astro.site ? Astro.site.href : 'https://downgit.evecalm.com/';
+const homePath = getLocalePath(locale, '/');
+const toolsHubPath = getLocalePath(locale, '/tools/');
+const guidesPath = getLocalePath(locale, '/guides/');
+const pageUrl = new URL(getLocalePath(locale, routeSuffix), siteBase).href;
+const homeUrl = new URL(homePath, siteBase).href;
+const toolsHubUrl = new URL(toolsHubPath, siteBase).href;
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebApplication',
+      '@id': `${pageUrl}#app`,
+      name: t.h1,
+      url: pageUrl,
+      inLanguage: meta.htmlLang,
+      description: t.seoDescription,
+      applicationCategory: 'DeveloperApplication',
+      operatingSystem: 'Any',
+      isAccessibleForFree: true,
+      offers: {
+        '@type': 'Offer',
+        price: '0',
+        priceCurrency: 'USD'
+      },
+      publisher: { '@id': 'https://forth.ink/#forthink' },
+      author: { '@id': 'https://forth.ink/#saiya' }
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'DownGit', item: homeUrl },
+        { '@type': 'ListItem', position: 2, name: sub.nav.urlConverter, item: toolsHubUrl },
+        { '@type': 'ListItem', position: 3, name: t.h1, item: pageUrl }
+      ]
+    }
+  ]
+};
+---
+
+<BaseLayout
+  locale={locale}
+  title={t.seoTitle}
+  description={t.seoDescription}
+  keywords={t.seoKeywords}
+  routeSuffix={routeSuffix}
+  includeHreflang={true}
+  preconnectGitHub={true}
+  customJsonLd={jsonLd}
+>
+  <SubpageHeader locale={locale} active="tools" routeSuffix={routeSuffix} showAuth={true} />
+
+  <main class="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-8 sm:px-6 sm:pt-10">
+    <nav aria-label="Breadcrumb" class="mb-6 flex items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
+      <a href={homePath} class="hover:text-neutral-900 dark:hover:text-neutral-100">DownGit</a>
+      <span>/</span>
+      <a href={toolsHubPath} class="hover:text-neutral-900 dark:hover:text-neutral-100">{sub.nav.urlConverter}</a>
+      <span>/</span>
+      <span class="truncate text-neutral-700 dark:text-neutral-300">{t.h1}</span>
+    </nav>
+
+    <section class="mb-8">
+      <h1 class="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100 sm:text-3xl">
+        {t.h1}
+      </h1>
+      <p class="mt-2.5 max-w-2xl text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
+        {t.subtitle}
+      </p>
+    </section>
+
+    <LlmPackApp client:load locale={locale} copy={t} />
+  </main>
+
+  <footer class="border-t border-neutral-200/80 py-6 text-center text-xs text-neutral-500 dark:border-neutral-800/80 dark:text-neutral-400">
+    <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4">
+      <a href={homePath} class="hover:text-neutral-900 dark:hover:text-neutral-100">{sub.nav.home}</a>
+      <span>&middot;</span>
+      <a href={toolsHubPath} class="hover:text-neutral-900 dark:hover:text-neutral-100">{sub.nav.urlConverter}</a>
+      <span>&middot;</span>
+      <a href={guidesPath} class="hover:text-neutral-900 dark:hover:text-neutral-100">{sub.nav.allGuides}</a>
+      <span>&middot;</span>
+      <a href="https://forth.ink/apps/" target="_blank" rel="noopener noreferrer" class="hover:text-neutral-900 dark:hover:text-neutral-100">
+        by forthink
+      </a>
+    </div>
+  </footer>
+</BaseLayout>

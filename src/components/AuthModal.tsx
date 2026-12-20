@@ -1,9 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LogOut, ShieldCheck, X } from 'lucide-react';
+import type { ClientAppCopy } from '../i18n/types';
 import type { AuthStatus, RateLimitInfo } from '../lib/types';
 import { GitHubIcon } from './GitHubIcon';
 
 interface AuthModalProps {
+  copy: ClientAppCopy['authModal'];
+  statusLabel: string;
   open: boolean;
   authStatus: AuthStatus;
   rateLimit: RateLimitInfo | null;
@@ -12,18 +15,20 @@ interface AuthModalProps {
   onSignOut: () => void;
 }
 
-function formatResetTime(resetAt: number): string {
+function formatResetDuration(resetAt: number): string {
   if (!resetAt) return '';
   const diffMin = Math.max(1, Math.ceil((resetAt - Date.now()) / 60000));
   if (diffMin >= 60) {
     const h = Math.floor(diffMin / 60);
     const m = diffMin % 60;
-    return m > 0 ? `resets in ${h}h ${m}m` : `resets in ${h}h`;
+    return m > 0 ? `${h}h ${m}m` : `${h}h`;
   }
-  return `resets in ${diffMin}m`;
+  return `${diffMin}m`;
 }
 
 export function AuthModal({
+  copy: t,
+  statusLabel,
   open,
   authStatus,
   rateLimit,
@@ -32,6 +37,20 @@ export function AuthModal({
   onSignOut
 }: AuthModalProps) {
   const [scope, setScope] = useState<'' | 'repo'>('');
+
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -54,7 +73,7 @@ export function AuthModal({
             </span>
             <div>
               <h2 id="auth-modal-title" className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
-                GitHub Auth
+                {t.title}
               </h2>
               <p
                 className={`text-xs ${
@@ -65,14 +84,14 @@ export function AuthModal({
                     : 'text-neutral-500 dark:text-neutral-400'
                 }`}
               >
-                {authStatus.message}
+                {statusLabel}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close modal"
+            aria-label={t.closeModal}
             className="rounded-lg p-1.5 text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
           >
             <X className="h-4 w-4" />
@@ -82,12 +101,12 @@ export function AuthModal({
         {/* Live GitHub API Quota */}
         {rateLimit && (
           <div className="mt-4 flex items-center justify-between rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs dark:border-neutral-800 dark:bg-[#0d0d0d]">
-            <span className="text-neutral-500 dark:text-neutral-400">GitHub API quota</span>
+            <span className="text-neutral-500 dark:text-neutral-400">{t.quotaLabel}</span>
             <span className="font-mono text-neutral-800 dark:text-neutral-200">
-              <strong>{rateLimit.remaining.toLocaleString()}</strong> / {rateLimit.limit.toLocaleString()} left
+              <strong>{rateLimit.remaining.toLocaleString()}</strong> / {rateLimit.limit.toLocaleString()} {t.left}
               {rateLimit.resetAt > Date.now() && (
                 <span className="ml-1.5 text-neutral-400 dark:text-neutral-500">
-                  ({formatResetTime(rateLimit.resetAt)})
+                  ({formatResetDuration(rateLimit.resetAt)} · {t.resetsIn})
                 </span>
               )}
             </span>
@@ -96,7 +115,7 @@ export function AuthModal({
 
         <div className="mt-4 space-y-2">
           <p className="text-[11px] font-medium uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-            Access Scope
+            {t.scopeHeading}
           </p>
           <label
             className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition ${
@@ -114,10 +133,10 @@ export function AuthModal({
             />
             <div>
               <div className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
-                Public repos only (recommended)
+                {t.publicTitle}
               </div>
               <div className="text-xs text-neutral-500 dark:text-neutral-400">
-                Raises GitHub API limit from 60 to 5,000 requests/hour with minimal permissions.
+                {t.publicDesc}
               </div>
             </div>
           </label>
@@ -138,10 +157,10 @@ export function AuthModal({
             />
             <div>
               <div className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
-                Public and private repos
+                {t.privateTitle}
               </div>
               <div className="text-xs text-neutral-500 dark:text-neutral-400">
-                Adds <code className="rounded bg-neutral-100 px-1 py-0.5 dark:bg-neutral-800">repo</code> scope so you can download folders from private repositories.
+                {t.privateDesc}
               </div>
             </div>
           </label>
@@ -150,7 +169,8 @@ export function AuthModal({
         <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-neutral-200/80 bg-neutral-50 p-3 text-xs leading-relaxed text-neutral-600 dark:border-neutral-800 dark:bg-neutral-900/70 dark:text-neutral-400">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-neutral-500 dark:text-neutral-400" />
           <p>
-            <strong className="text-neutral-800 dark:text-neutral-200">Local-first:</strong> Your GitHub <code className="font-mono">access_token</code> is Base64-encoded and stored only in your browser&apos;s <code className="font-mono">localStorage</code>—never stored on any server. You&apos;ll return directly to your current link after signing in.
+            <strong className="text-neutral-800 dark:text-neutral-200">{t.localFirstLead}</strong>{' '}
+            {t.localFirstBody}
           </p>
         </div>
 
@@ -163,7 +183,7 @@ export function AuthModal({
                 className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
               >
                 <LogOut className="h-3.5 w-3.5" />
-                Sign out
+                {t.signOut}
               </button>
             )}
           </div>
@@ -173,7 +193,7 @@ export function AuthModal({
               onClick={onClose}
               className="rounded-lg border border-neutral-200 px-3.5 py-2 text-sm font-medium text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-900 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-white"
             >
-              Cancel
+              {t.cancel}
             </button>
             <button
               type="button"
@@ -181,7 +201,7 @@ export function AuthModal({
               className="inline-flex items-center gap-2 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-neutral-800 dark:bg-neutral-100 dark:text-neutral-950 dark:hover:bg-white"
             >
               <GitHubIcon className="h-4 w-4" />
-              Continue with GitHub
+              {t.continueWithGitHub}
             </button>
           </div>
         </div>

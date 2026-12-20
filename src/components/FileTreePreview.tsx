@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   CheckSquare,
   ChevronDown,
@@ -10,6 +10,7 @@ import {
   Search,
   Square
 } from 'lucide-react';
+import type { ClientAppCopy } from '../i18n/types';
 import type { RateLimitInfo, RepoFileItem, ResolvedTarget } from '../lib/types';
 import { formatBytes } from '../lib/zipper';
 
@@ -94,7 +95,24 @@ function buildTree(files: RepoFileItem[]): TreeNode[] {
   return root.children;
 }
 
+function collectDirPaths(nodes: TreeNode[]): Set<string> {
+  const dirs = new Set<string>();
+  const walk = (list: TreeNode[]) => {
+    for (const n of list) {
+      if (n.isDir) {
+        dirs.add(n.path);
+        walk(n.children);
+      }
+    }
+  };
+  walk(nodes);
+  return dirs;
+}
+
 interface FileTreePreviewProps {
+  copy: ClientAppCopy['fileTree'];
+  apiCallWord: string;
+  apiCallsWord: string;
   target: ResolvedTarget;
   rateLimit: RateLimitInfo | null;
   selectedPaths: Set<string>;
@@ -104,6 +122,9 @@ interface FileTreePreviewProps {
 }
 
 export function FileTreePreview({
+  copy: t,
+  apiCallWord,
+  apiCallsWord,
   target,
   rateLimit,
   selectedPaths,
@@ -113,7 +134,14 @@ export function FileTreePreview({
 }: FileTreePreviewProps) {
   const [filter, setFilter] = useState('');
   const deferredFilter = useDeferredValue(filter);
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const fullTree = useMemo(() => buildTree(target.files), [target.files]);
+  const [collapsed, setCollapsed] = useState<Set<string>>(() =>
+    target.files.length > 200 ? collectDirPaths(fullTree) : new Set()
+  );
+
+  useEffect(() => {
+    setCollapsed(target.files.length > 200 ? collectDirPaths(fullTree) : new Set());
+  }, [fullTree, target.files.length]);
 
   const filteredFiles = useMemo(() => {
     const q = deferredFilter.trim().toLowerCase();
@@ -195,7 +223,7 @@ export function FileTreePreview({
     const isCollapsed = collapsed.has(node.path) && !deferredFilter.trim();
 
     return (
-      <div key={`${node.isDir ? 'd' : 'f'}:${node.path}`}>
+      <div key={nodeKey}>
         <div
           className="group flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-neutral-100 dark:hover:bg-neutral-800/70"
           style={{ paddingLeft: `${depth * 18 + 8}px` }}
@@ -257,7 +285,7 @@ export function FileTreePreview({
 
           <span className="shrink-0 font-mono text-[11px] text-neutral-400 dark:text-neutral-500">
             {node.isDir
-              ? `${node.filePaths.length} files · ${formatBytes(node.totalSize)}`
+              ? `${node.filePaths.length} ${t.filesLabel} · ${formatBytes(node.totalSize)}`
               : formatBytes(node.totalSize)}
           </span>
         </div>
@@ -282,15 +310,16 @@ export function FileTreePreview({
             </span>
           </div>
           <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
-            {selectedStats.count} of {target.files.length} files selected ({formatBytes(selectedStats.bytes)})
+            {selectedStats.count} {t.ofWord} {target.files.length} {t.filesSelected} ({formatBytes(selectedStats.bytes)})
             {target.apiCallsUsed > 0 && (
               <span className="ml-1.5 font-mono text-[11px] text-neutral-400 dark:text-neutral-500">
-                &middot; {target.apiCallsUsed} API {target.apiCallsUsed === 1 ? 'call' : 'calls'}
+                &middot; {target.apiCallsUsed}{' '}
+                {target.apiCallsUsed === 1 ? apiCallWord : apiCallsWord}
               </span>
             )}
             {rateLimit && (
               <span className="ml-1.5 font-mono text-[11px] text-neutral-400 dark:text-neutral-500">
-                &middot; {rateLimit.remaining.toLocaleString()}/{rateLimit.limit.toLocaleString()} left
+                &middot; {rateLimit.remaining.toLocaleString()}/{rateLimit.limit.toLocaleString()} {t.left}
               </span>
             )}
           </p>
@@ -303,7 +332,7 @@ export function FileTreePreview({
           className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-neutral-100 dark:text-neutral-950 dark:hover:bg-white"
         >
           <Download className="h-3.5 w-3.5" />
-          Download Selected ({selectedStats.count})
+          {t.downloadSelected} ({selectedStats.count})
         </button>
       </div>
 
@@ -314,8 +343,8 @@ export function FileTreePreview({
             type="text"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            placeholder="Filter files by path..."
-            className="w-full rounded-lg border border-neutral-200 bg-neutral-50 py-1.5 pl-8 pr-3 text-xs text-neutral-800 outline-none focus:border-neutral-400 dark:border-neutral-800 dark:bg-[#0d0d0d] dark:text-neutral-200 dark:placeholder:text-neutral-500 dark:focus:border-neutral-600"
+            placeholder={t.filterPlaceholder}
+            className="w-full rounded-lg border border-neutral-200 bg-neutral-50 py-1.5 pl-8 pr-3 text-xs text-neutral-800 outline-none focus:border-neutral-400 focus:bg-white dark:border-neutral-700 dark:bg-[#0d0d0d] dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:border-neutral-500 dark:focus:bg-[#111111]"
           />
         </div>
         <button
@@ -323,21 +352,21 @@ export function FileTreePreview({
           onClick={selectAllFiltered}
           className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
         >
-          Select all
+          {t.selectAll}
         </button>
         <button
           type="button"
           onClick={deselectAllFiltered}
           className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
         >
-          Clear
+          {t.clear}
         </button>
       </div>
 
       <div className="max-h-[460px] overflow-y-auto p-2">
         {tree.length === 0 ? (
           <div className="py-8 text-center text-xs text-neutral-400">
-            No files match &ldquo;{filter}&rdquo;.
+            {t.noMatchPrefix} &ldquo;{filter}&rdquo;.
           </div>
         ) : (
           tree.map((node) => renderNode(node, 0))

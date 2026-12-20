@@ -2,6 +2,20 @@ import type { AuthInfo, AuthStatus, RateLimitInfo } from './types';
 
 const AUTH_CLIENT_ID = 'b377427312560921a071';
 const AUTH_REDIRECT_URI = 'https://downgit.evecalm.com/auth.html';
+export const AUTH_MODAL_EVENT = 'downgit:open-auth-modal';
+export const AUTH_STATUS_EVENT = 'downgit:auth-status';
+
+export function requestOpenAuthModal(source = 'tool'): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(AUTH_MODAL_EVENT, { detail: { source } }));
+  }
+}
+
+export function notifyAuthStatus(kind: 'auth_success' | 'signed_out'): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(AUTH_STATUS_EVENT, { detail: { kind } }));
+  }
+}
 
 export function extractRateLimitFromHeaders(headers: Headers): RateLimitInfo | undefined {
   const limitRaw = headers.get('X-RateLimit-Limit');
@@ -88,7 +102,7 @@ export async function getCurrentUser(): Promise<AuthStatus> {
     const res = await fetch('https://api.github.com/user', {
       headers: {
         Accept: 'application/json',
-        Authorization: `token ${acc.access_token}`
+        Authorization: `Bearer ${acc.access_token}`
       }
     });
     const rateLimit = extractRateLimitFromHeaders(res.headers);

@@ -35,7 +35,7 @@ async function fetchBlobViaApi(
     Accept: 'application/vnd.github.raw'
   };
   if (token) {
-    headers.Authorization = `token ${token}`;
+    headers.Authorization = `Bearer ${token}`;
   }
   const res = await fetch(
     `https://api.github.com/repos/${owner}/${repo}/git/blobs/${sha}`,
@@ -47,7 +47,7 @@ async function fetchBlobViaApi(
   return new Uint8Array(await res.arrayBuffer());
 }
 
-async function fetchFileBytes(
+export async function fetchFileBytes(
   target: ResolvedTarget,
   file: RepoFileItem,
   signal?: AbortSignal
@@ -66,7 +66,7 @@ async function fetchFileBytes(
   // Public repos: prefer raw.githubusercontent.com (zero API quota usage)
   const rawUrl =
     file.downloadUrl ||
-    `https://raw.githubusercontent.com/${target.owner}/${target.repo}/${encodeURIComponent(
+    `https://raw.githubusercontent.com/${target.owner}/${target.repo}/${encodePathSegments(
       target.branch
     )}/${encodePathSegments(file.fullPath)}`;
 

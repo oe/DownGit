@@ -1,47 +1,43 @@
 ---
 import '../styles/global.css';
+import { getCopy, getLocalePath, LOCALE_META, LOCALES, type Locale } from '../i18n';
 
 interface Props {
+  locale?: Locale;
   title?: string;
   description?: string;
+  keywords?: string;
+  canonicalPath?: string;
+  routeSuffix?: string;
+  includeHreflang?: boolean;
+  ogType?: 'website' | 'article';
+  preconnectGitHub?: boolean;
+  customJsonLd?: Record<string, unknown>;
 }
 
 const {
-  title = 'DownGit — Download Any GitHub Folder or File as ZIP',
-  description = 'Download any GitHub directory, subfolder, or individual file as a ZIP archive directly in your browser. Fast 1-call Git Trees API, interactive file preview, private repo support, and shareable links.'
+  locale = 'en',
+  canonicalPath,
+  routeSuffix = '/',
+  includeHreflang = false,
+  ogType = 'website',
+  preconnectGitHub = false,
+  customJsonLd
 } = Astro.props;
 
-const canonicalUrl = Astro.site ? Astro.site.href : 'https://downgit.evecalm.com/';
-const ogImageUrl = new URL('/res/images/downgit.png', canonicalUrl).href;
+const copy = getCopy(locale);
+const meta = LOCALE_META[locale];
 
-const faqItems = [
-  {
-    q: 'How do I download a single folder from GitHub without cloning the whole repository?',
-    a: 'Copy the GitHub folder URL from your browser address bar (for example, a /tree/branch/folder link on GitHub), paste it into DownGit, and click Download ZIP. DownGit fetches only that directory via the GitHub API and packages it into a ZIP file directly in your browser.'
-  },
-  {
-    q: 'Why did I hit the GitHub API rate limit, and how do I fix it?',
-    a: 'GitHub limits unauthenticated API requests to 60 per hour per IP address. Click GitHub Auth in the top bar to sign in with GitHub (public repos only is enough) and immediately raise your limit to 5,000 requests per hour. Your current download link is preserved automatically.'
-  },
-  {
-    q: 'Can DownGit download folders from private GitHub repositories?',
-    a: 'Yes. Open GitHub Auth, select "Public and private repos" (which requests the repo scope), and authorize. DownGit fetches private files securely via the GitHub Git Blobs API directly from your browser without sending files through any third-party server.'
-  },
-  {
-    q: 'How do shareable direct download links and URL parameters work?',
-    a: 'DownGit supports shareable hash URLs with url, fileName, and rootDirectory parameters (true, false, or a custom folder name) on the #/home route. All legacy DownGit links continue to work 100% unchanged.'
-  },
-  {
-    q: 'Is DownGit safe and private? Where is my GitHub token stored?',
-    a: 'DownGit is local-first. Files are downloaded from GitHub directly into your browser memory and zipped client-side. If you use GitHub Auth, your access token is stored solely in your browser localStorage and can be removed at any time via Sign out.'
-  },
-  {
-    q: 'Can I preview and choose specific files before downloading a GitHub folder?',
-    a: 'Yes. Click Preview Files to load the directory tree with file sizes and path search, then check or uncheck individual files or subfolders before clicking Download Selected.'
-  }
-];
+const title = Astro.props.title || copy.seo.title;
+const description = Astro.props.description || copy.seo.description;
+const keywords = Astro.props.keywords || copy.seo.keywords;
 
-const jsonLd = {
+const siteBase = Astro.site ? Astro.site.href : 'https://downgit.evecalm.com/';
+const resolvedPath = canonicalPath ?? getLocalePath(locale, routeSuffix);
+const canonicalUrl = new URL(resolvedPath, siteBase).href;
+const ogImageUrl = new URL('/res/images/downgit.png', siteBase).href;
+
+const defaultJsonLd = {
   '@context': 'https://schema.org',
   '@graph': [
     {
@@ -61,6 +57,7 @@ const jsonLd = {
       '@id': `${canonicalUrl}#app`,
       name: 'DownGit',
       url: canonicalUrl,
+      inLanguage: meta.htmlLang,
       description,
       applicationCategory: 'DeveloperApplication',
       operatingSystem: 'Any',
@@ -71,44 +68,26 @@ const jsonLd = {
         price: '0',
         priceCurrency: 'USD'
       },
-      featureList: [
-        'Download any GitHub folder or single file as ZIP without git clone',
-        'Single-request GitHub Git Trees API with automatic fallback',
-        'Interactive file tree preview with search and selective file download',
-        'Public and private GitHub repository support via local-first OAuth',
-        '100% backward-compatible shareable direct download URLs'
-      ],
+      featureList: copy.seo.featureList,
       publisher: { '@id': 'https://forth.ink/#forthink' },
       author: { '@id': 'https://forth.ink/#saiya' }
     },
     {
       '@type': 'HowTo',
-      name: 'How to Download a Single Folder from GitHub as ZIP',
-      description: 'Download any GitHub directory or file directly in your browser using DownGit.',
-      step: [
-        {
-          '@type': 'HowToStep',
-          position: 1,
-          name: 'Copy the GitHub URL',
-          text: 'Open the target folder, file, or repository on GitHub and copy its URL from the address bar.'
-        },
-        {
-          '@type': 'HowToStep',
-          position: 2,
-          name: 'Paste into DownGit (and optionally preview)',
-          text: 'Paste the URL into DownGit. Click Preview Files if you want to inspect file sizes or select specific files.'
-        },
-        {
-          '@type': 'HowToStep',
-          position: 3,
-          name: 'Download ZIP or create a shareable link',
-          text: 'Click Download ZIP to package the files locally in your browser, or click Share Link to generate a reusable download URL.'
-        }
-      ]
+      inLanguage: meta.htmlLang,
+      name: copy.seo.howToName,
+      description: copy.seo.howToDesc,
+      step: copy.sections.steps.map((step, idx) => ({
+        '@type': 'HowToStep',
+        position: idx + 1,
+        name: step.title,
+        text: step.desc
+      }))
     },
     {
       '@type': 'FAQPage',
-      mainEntity: faqItems.map((item) => ({
+      inLanguage: meta.htmlLang,
+      mainEntity: copy.sections.faqs.map((item) => ({
         '@type': 'Question',
         name: item.q,
         acceptedAnswer: {
@@ -119,25 +98,42 @@ const jsonLd = {
     }
   ]
 };
+
+const jsonLd = customJsonLd || defaultJsonLd;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={meta.htmlLang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta
-      name="keywords"
-      content="DownGit, download GitHub folder, download single folder from GitHub, GitHub directory download, GitHub ZIP download, download GitHub subfolder, private GitHub folder download"
-    />
+    <meta name="keywords" content={keywords} />
     <meta name="author" content="Saiya (forthink)" />
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
     <link rel="canonical" href={canonicalUrl} />
 
+    {includeHreflang && (
+      <>
+        {LOCALES.map((loc) => (
+          <link
+            rel="alternate"
+            hreflang={LOCALE_META[loc].hreflang}
+            href={new URL(getLocalePath(loc, routeSuffix), siteBase).href}
+          />
+        ))}
+        <link
+          rel="alternate"
+          hreflang="x-default"
+          href={new URL(getLocalePath('en', routeSuffix), siteBase).href}
+        />
+      </>
+    )}
+
     <!-- Open Graph -->
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:locale" content={meta.ogLocale} />
     <meta property="og:site_name" content="DownGit by forthink" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -152,8 +148,12 @@ const jsonLd = {
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="alternate icon" type="image/png" href="/res/images/downgit.png" />
-    <link rel="preconnect" href="https://api.github.com" crossorigin />
-    <link rel="dns-prefetch" href="https://raw.githubusercontent.com" />
+    {preconnectGitHub && (
+      <>
+        <link rel="preconnect" href="https://api.github.com" crossorigin />
+        <link rel="dns-prefetch" href="https://raw.githubusercontent.com" />
+      </>
+    )}
 
     <!-- Zero-flash theme initialization -->
     <script is:inline>

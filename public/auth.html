@@ -1,3 +1,8 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="robots" content="noindex, nofollow" />
 <style>
 body {
   display: flex;
@@ -11,6 +16,7 @@ body {
   line-height: 1.6;
 }
 </style>
+</head>
 <body>
   <div id="result">authorizing...</div>
 </body>
@@ -70,7 +76,7 @@ body {
 
     const expectedState = localStorage.getItem('gh-salt')
     const returnedState = query.get('state')
-    if (expectedState && returnedState && expectedState !== returnedState) {
+    if (expectedState && expectedState !== returnedState) {
       renderError([
         'OAuth state mismatch. Please retry authorization.'
       ], true)
@@ -115,3 +121,4 @@ body {
   }
   main()
 </script>
+</html>

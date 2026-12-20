@@ -1,0 +1,37 @@
+---
+import { getCopy, getLocalePath, getSubpageCopy, type Locale } from '../i18n';
+import { buildUtmUrl, FORTHINK_APPS_BASE } from '../lib/promos';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = 'en' } = Astro.props;
+const copy = getCopy(locale);
+const subNav = getSubpageCopy(locale).nav;
+const guidesPath = getLocalePath(locale, '/guides/');
+const toolsPath = getLocalePath(locale, '/tools/');
+---
+
+<footer class="border-t border-neutral-200/80 py-6 text-center text-xs text-neutral-500 dark:border-neutral-800/80 dark:text-neutral-400">
+  <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-x-2 gap-y-1 px-4">
+    <span>
+      <a href="https://github.com/MinhasKamal/DownGit" target="_blank" rel="noopener noreferrer" class="hover:text-neutral-900 dark:hover:text-neutral-200">DownGit</a>
+      by <a href="https://github.com/MinhasKamal" target="_blank" rel="noopener noreferrer" class="hover:text-neutral-900 dark:hover:text-neutral-200">Minhas Kamal</a>
+    </span>
+    <span>&middot;</span>
+    <span>
+      Enhanced by <a href="https://github.com/oe/DownGit" target="_blank" rel="noopener noreferrer" class="hover:text-neutral-900 dark:hover:text-neutral-200">Saiya</a>
+    </span>
+    <span>&middot;</span>
+    <span>
+      Part of <a href={buildUtmUrl(FORTHINK_APPS_BASE, 'footer_grid', 'forthink-apps')} target="_blank" rel="noopener noreferrer" data-promo-slot="footer_grid" data-promo-slug="forthink-apps" class="hover:text-neutral-900 dark:hover:text-neutral-200">forthink</a>
+    </span>
+    <span>&middot;</span>
+    <a href={guidesPath} class="hover:text-neutral-900 dark:hover:text-neutral-200">{copy.nav.guides}</a>
+    <span>&middot;</span>
+    <a href={toolsPath} class="hover:text-neutral-900 dark:hover:text-neutral-200">{subNav.urlConverter}</a>
+    <span>&middot;</span>
+    <a href="/llms.txt" class="hover:text-neutral-900 dark:hover:text-neutral-200">llms.txt</a>
+  </div>
+</footer>

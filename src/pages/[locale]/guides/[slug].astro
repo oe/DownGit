@@ -1,0 +1,23 @@
+---
+import GuideDetailPage from '../../../components/pages/GuideDetailPage.astro';
+import { getGuides, type Guide } from '../../../data/guides';
+import { NON_DEFAULT_LOCALES, type NonDefaultLocale } from '../../../i18n';
+
+export function getStaticPaths() {
+  return NON_DEFAULT_LOCALES.flatMap((locale) =>
+    getGuides(locale).map((guide) => ({
+      params: { locale, slug: guide.slug },
+      props: { locale, guide }
+    }))
+  );
+}
+
+interface Props {
+  locale: NonDefaultLocale;
+  guide: Guide;
+}
+
+const { locale, guide } = Astro.props;
+---
+
+<GuideDetailPage locale={locale} guide={guide} />

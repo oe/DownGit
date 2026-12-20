@@ -8,7 +8,18 @@ export default defineConfig({
   integrations: [
     react(),
     sitemap({
-      filter: (page) => !page.endsWith('/auth.html')
+      filter: (page) => !page.endsWith('/auth.html'),
+      i18n: {
+        defaultLocale: 'en',
+        locales: {
+          en: 'en',
+          zh: 'zh-Hans',
+          ja: 'ja',
+          pt: 'pt-BR',
+          es: 'es',
+          ko: 'ko'
+        }
+      }
     })
   ],
   vite: {
@@ -16,6 +27,6 @@ export default defineConfig({
   },
   compressHTML: true,
   build: {
-    inlineStylesheets: 'always'
+    inlineStylesheets: 'auto'
   }
 });

@@ -1,0 +1,14 @@
+---
+import GuidesIndexPage from '../../../components/pages/GuidesIndexPage.astro';
+import { NON_DEFAULT_LOCALES, type NonDefaultLocale } from '../../../i18n';
+
+export function getStaticPaths() {
+  return NON_DEFAULT_LOCALES.map((locale) => ({
+    params: { locale }
+  }));
+}
+
+const { locale } = Astro.params as { locale: NonDefaultLocale };
+---
+
+<GuidesIndexPage locale={locale} />

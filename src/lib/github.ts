@@ -1,11 +1,31 @@
 import { extractRateLimitFromHeaders, getAccessInfo, getAccessToken } from './auth';
 import type {
-  DownloadOptions,
   ParsedGitHubUrl,
   RateLimitInfo,
   RepoFileItem,
   ResolvedTarget
 } from './types';
+import {
+  buildShareableLink,
+  encodePathSegments,
+  getRepoArchiveUrl,
+  isValidGitHubUrl,
+  parseGitHubUrl,
+  parseLegacyRouteParams,
+  safeDecode,
+  type LegacyRouteParams
+} from './url';
+
+export {
+  buildShareableLink,
+  encodePathSegments,
+  getRepoArchiveUrl,
+  isValidGitHubUrl,
+  parseGitHubUrl,
+  parseLegacyRouteParams,
+  safeDecode,
+  type LegacyRouteParams
+};
 
 export type GitHubErrorCode =
   | 'invalid_url'
@@ -37,7 +57,7 @@ export function subscribeRateLimit(listener: RateLimitListener): () => void {
   return () => rateLimitListeners.delete(listener);
 }
 
-function emitRateLimit(info?: RateLimitInfo): void {
+export function emitRateLimit(info?: RateLimitInfo): void {
   if (!info) return;
   for (const listener of rateLimitListeners) {
     try {
@@ -48,13 +68,19 @@ function emitRateLimit(info?: RateLimitInfo): void {
   }
 }
 
+export function clearGitHubCaches(): void {
+  targetCache.clear();
+  repoVisibilityCache.clear();
+}
+
 /**
  * Queries GitHub's /rate_limit endpoint, which does NOT count against the user's API quota.
  */
 export async function fetchRateLimitStatus(): Promise<RateLimitInfo | null> {
   try {
     const res = await fetch('https://api.github.com/rate_limit', {
-      headers: getAuthHeaders()
+      headers: getAuthHeaders(),
+      cache: 'no-store'
     });
     if (!res.ok) return null;
     const data = (await res.json()) as {
@@ -74,133 +100,11 @@ export async function fetchRateLimitStatus(): Promise<RateLimitInfo | null> {
   }
 }
 
-export function safeDecode(str: string): string {
-  if (!str) return '';
-  try {
-    return decodeURIComponent(str);
-  } catch {
-    return str;
-  }
-}
-
-export function encodePathSegments(path: string): string {
-  if (!path) return '';
-  return path
-    .split('/')
-    .filter(Boolean)
-    .map((seg) => encodeURIComponent(safeDecode(seg)))
-    .join('/');
-}
-
-export function isValidGitHubUrl(raw: string): boolean {
-  try {
-    return parseGitHubUrl(raw) !== null;
-  } catch {
-    return false;
-  }
-}
-
-export function parseGitHubUrl(raw: string): ParsedGitHubUrl | null {
-  const clean = (raw || '').trim();
-  if (!clean) return null;
-
-  let parsed: URL;
-  try {
-    parsed = new URL(clean);
-  } catch {
-    return null;
-  }
-
-  const host = parsed.hostname.toLowerCase();
-  if (host !== 'github.com' && host !== 'www.github.com') {
-    return null;
-  }
-
-  const pathname = parsed.pathname.replace(/\/+$/, '');
-  const parts = pathname.split('/').filter(Boolean);
-  if (parts.length < 2) return null;
-
-  const owner = parts[0];
-  const repo = parts[1].replace(/\.git$/i, '');
-  const rawType = parts[2] || '';
-  const urlType: '' | 'tree' | 'blob' =
-    rawType === 'tree' || rawType === 'blob' ? rawType : '';
-
-  const rawAfterType = urlType ? parts.slice(3) : [];
-  const branch = rawAfterType[0] ? safeDecode(rawAfterType[0]) : '';
-  const resPath = rawAfterType.length > 1 ? rawAfterType.slice(1).join('/') : '';
-  const decodedResPath = resPath
-    ? resPath
-        .split('/')
-        .map((s) => safeDecode(s))
-        .join('/')
-    : '';
-  const rootName = safeDecode(
-    rawAfterType.length > 1 ? rawAfterType[rawAfterType.length - 1] : repo
-  );
-
-  return {
-    rawUrl: clean,
-    owner,
-    repo,
-    urlType,
-    branch,
-    resPath,
-    decodedResPath,
-    rootName,
-    rawAfterType
-  };
-}
-
-export interface LegacyRouteParams {
-  url: string;
-  fileName: string;
-  rootDirectory: string;
-}
-
-/**
- * 100% backward-compatible parser for legacy DownGit links:
- * https://downgit.evecalm.com/#/home?url=...&fileName=...&rootDirectory=...
- * Also supports standard query string ?url=...
- */
-export function parseLegacyRouteParams(hash: string, search: string): LegacyRouteParams {
-  let queryStr = '';
-  if (hash && hash.includes('?')) {
-    queryStr = hash.slice(hash.indexOf('?') + 1);
-  } else if (search && search.length > 1) {
-    queryStr = search.slice(1);
-  }
-  const params = new URLSearchParams(queryStr);
-  return {
-    url: (params.get('url') || '').trim(),
-    fileName: (params.get('fileName') || '').trim(),
-    rootDirectory: (params.get('rootDirectory') || '').trim()
-  };
-}
-
-export function buildShareableLink(url: string, options: DownloadOptions): string {
-  const origin =
-    typeof window !== 'undefined' && window.location.origin.startsWith('http')
-      ? window.location.origin
-      : 'https://downgit.evecalm.com';
-
-  const params: string[] = [`url=${encodeURIComponent(url.trim())}`];
-  if (options.fileName.trim()) {
-    params.push(`fileName=${encodeURIComponent(options.fileName.trim())}`);
-  }
-  if (options.rootDirectoryMode === 'none') {
-    params.push('rootDirectory=false');
-  } else if (options.rootDirectoryMode === 'custom' && options.customRootDirectory.trim()) {
-    params.push(`rootDirectory=${encodeURIComponent(options.customRootDirectory.trim())}`);
-  }
-  return `${origin}/#/home?${params.join('&')}`;
-}
-
 export function getAuthHeaders(accept = 'application/vnd.github+json'): Record<string, string> {
   const headers: Record<string, string> = { Accept: accept };
   const token = getAccessToken();
   if (token) {
-    headers.Authorization = `token ${token}`;
+    headers.Authorization = `Bearer ${token}`;
   }
   return headers;
 }
@@ -483,6 +387,50 @@ export async function resolveGitHubTarget(
         }
       } catch (err) {
         if (err instanceof GitHubApiError && err.code === 'network' && err.status === 403) {
+          if (getAccessToken()) {
+            const isPrivate = await detectIsPrivateRepo(parsed.owner, parsed.repo, signal, counter);
+            if (isPrivate) {
+              const lastSlash = p.lastIndexOf('/');
+              const parentDir = lastSlash >= 0 ? p.slice(0, lastSlash) : '';
+              const fileName = lastSlash >= 0 ? p.slice(lastSlash + 1) : p;
+              const parentTreeSpec = parentDir
+                ? `${encodePathSegments(b)}:${encodePathSegments(parentDir)}`
+                : encodePathSegments(b);
+              try {
+                const treeRes = await githubFetchJson<GitTreeResponse>(
+                  `https://api.github.com/repos/${parsed.owner}/${parsed.repo}/git/trees/${parentTreeSpec}`,
+                  signal,
+                  counter
+                );
+                const entry = treeRes.tree.find(
+                  (e) => e.type === 'blob' && e.path === fileName
+                );
+                if (entry) {
+                  return {
+                    kind: 'file',
+                    owner: parsed.owner,
+                    repo: parsed.repo,
+                    branch: b,
+                    resPath: p,
+                    rootName: fileName,
+                    isPrivate: true,
+                    usedTreesApi: true,
+                    apiCallsUsed: counter.count,
+                    files: [
+                      {
+                        relativePath: fileName,
+                        fullPath: p,
+                        sha: entry.sha,
+                        size: entry.size || 0
+                      }
+                    ]
+                  };
+                }
+              } catch {
+                // fall through to raw.githubusercontent.com
+              }
+            }
+          }
           return {
             kind: 'file',
             owner: parsed.owner,
@@ -499,7 +447,7 @@ export async function resolveGitHubTarget(
                 fullPath: p,
                 sha: '',
                 size: 0,
-                downloadUrl: `https://raw.githubusercontent.com/${parsed.owner}/${parsed.repo}/${encodeURIComponent(b)}/${encodePathSegments(p)}`
+                downloadUrl: `https://raw.githubusercontent.com/${parsed.owner}/${parsed.repo}/${encodePathSegments(b)}/${encodePathSegments(p)}`
               }
             ]
           };
@@ -508,7 +456,7 @@ export async function resolveGitHubTarget(
       }
     }
 
-    const treeSpec = `${encodeURIComponent(b)}:${encodePathSegments(p)}`;
+    const treeSpec = `${encodePathSegments(b)}:${encodePathSegments(p)}`;
     const treeUrl = `https://api.github.com/repos/${parsed.owner}/${parsed.repo}/git/trees/${treeSpec}?recursive=1`;
 
     try {
@@ -649,9 +597,4 @@ export async function resolveGitHubTarget(
     }
     throw err;
   }
-}
-
-export function getRepoArchiveUrl(owner: string, repo: string, branch?: string): string {
-  const ref = branch ? encodeURIComponent(branch) : 'HEAD';
-  return `https://github.com/${owner}/${repo}/archive/${ref}.zip`;
 }

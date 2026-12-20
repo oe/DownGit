@@ -15,17 +15,12 @@ import {
   Trash2,
   X
 } from 'lucide-react';
+import type { Locale } from '../i18n/config';
+import type { ClientAppCopy } from '../i18n/types';
 import { trackEvent } from '../lib/analytics';
-import {
-  clearAccessInfo,
-  consumeAuthSuccessFlag,
-  getCurrentUser,
-  getGithubAuthUrl,
-  saveAuthReturnUrl
-} from '../lib/auth';
+import { AUTH_STATUS_EVENT, requestOpenAuthModal } from '../lib/auth';
 import {
   buildShareableLink,
-  fetchRateLimitStatus,
   getRepoArchiveUrl,
   GitHubApiError,
   parseGitHubUrl,
@@ -34,9 +29,8 @@ import {
   subscribeRateLimit
 } from '../lib/github';
 import { addHistoryItem, clearHistory, loadHistory } from '../lib/history';
-import { buildUtmUrl, INWORDS_TOOL, isChineseLocale, TIER1_TOOLS } from '../lib/promos';
+import { buildUtmUrl, INWORDS_TOOL, isChineseLocale } from '../lib/promos';
 import type {
-  AuthStatus,
   DownloadOptions,
   DownloadProgress,
   HistoryItem,
@@ -46,9 +40,7 @@ import type {
 } from '../lib/types';
 import { downloadAndZipFiles, formatBytes } from '../lib/zipper';
 import { GitHubIcon } from './GitHubIcon';
-import { ThemeToggle } from './ThemeToggle';
 
-const AuthModal = lazy(() => import('./AuthModal').then((m) => ({ default: m.AuthModal })));
 const FileTreePreview = lazy(() =>
   import('./FileTreePreview').then((m) => ({ default: m.FileTreePreview }))
 );
@@ -82,7 +74,15 @@ interface PendingExecutableDownload {
   execFiles: ResolvedTarget['files'];
 }
 
-export function DownGitApp() {
+interface DownGitAppProps {
+  locale?: Locale;
+  copy: ClientAppCopy;
+  promos: PromoItem[];
+}
+
+export function DownGitApp({ locale = 'en', copy, promos }: DownGitAppProps) {
+  const wb = copy.workbench;
+
   const [url, setUrl] = useState('');
   const [options, setOptions] = useState<DownloadOptions>({
     fileName: '',
@@ -91,12 +91,6 @@ export function DownGitApp() {
   });
   const [showAdvanced, setShowAdvanced] = useState(false);
 
-  const [authStatus, setAuthStatus] = useState<AuthStatus>({
-    status: 'loading',
-    message: 'Checking...',
-    isAuthed: false
-  });
-  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [rateLimitHit, setRateLimitHit] = useState(false);
   const [rateLimit, setRateLimit] = useState<RateLimitInfo | null>(null);
 
@@ -109,11 +103,13 @@ export function DownGitApp() {
   const [copiedLink, setCopiedLink] = useState(false);
 
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [pendingExecDownload, setPendingExecDownload] = useState<PendingExecutableDownload | null>(null);
+  const [pendingExecDownload, setPendingExecDownload] = useState<PendingExecutableDownload | null>(
+    null
+  );
   const [history, setHistory] = useState<HistoryItem[]>([]);
 
   const [showPromoCard, setShowPromoCard] = useState(false);
-  const [activePromo, setActivePromo] = useState<PromoItem>(TIER1_TOOLS[0]);
+  const [activePromo, setActivePromo] = useState<PromoItem>(promos[0]);
 
   const abortRef = useRef<AbortController | null>(null);
   const isBusy =
@@ -123,8 +119,8 @@ export function DownGitApp() {
     progress.phase === 'zipping';
 
   const promoPool = useMemo(() => {
-    return isChineseLocale() ? [...TIER1_TOOLS, INWORDS_TOOL] : TIER1_TOOLS;
-  }, []);
+    return locale === 'zh' || isChineseLocale() ? [...promos, INWORDS_TOOL] : promos;
+  }, [locale, promos]);
 
   const pickRandomPromo = () => {
     const idx = Math.floor(Math.random() * promoPool.length);
@@ -138,23 +134,6 @@ export function DownGitApp() {
     const unsubscribe = subscribeRateLimit((info) => {
       setRateLimit(info);
     });
-
-    getCurrentUser().then((status) => {
-      setAuthStatus(status);
-      if (status.rateLimit) {
-        setRateLimit(status.rateLimit);
-      } else {
-        fetchRateLimitStatus();
-      }
-    });
-
-    if (consumeAuthSuccessFlag()) {
-      trackEvent('auth_success');
-      setNotice({
-        tone: 'success',
-        text: 'GitHub Auth connected! Higher API rate limits (5,000 req/hr) are now active.'
-      });
-    }
 
     const applyHashRoute = () => {
       const legacy = parseLegacyRouteParams(window.location.hash, window.location.search);
@@ -182,56 +161,50 @@ export function DownGitApp() {
         if (parsedLegacy) {
           setNotice({
             tone: 'warning',
-            text: `Shared link loaded for ${parsedLegacy.owner}/${parsedLegacy.repo}. Only download files from repositories you trust—preview files first or click "Download ZIP" to continue.`,
+            text: wb.sharedLinkNotice.replace('{repo}', `${parsedLegacy.owner}/${parsedLegacy.repo}`),
             actionLink: {
-              label: 'Inspect on GitHub',
+              label: wb.inspectOnGitHub,
               href: parsedLegacy.rawUrl
             }
           });
         } else {
-          setNotice({ tone: 'warning', text: 'The URL in this link is not a valid GitHub URL.' });
+          setNotice({ tone: 'warning', text: wb.invalidLinkUrl });
         }
       }
     };
 
     applyHashRoute();
     window.addEventListener('hashchange', applyHashRoute);
+
+    const onAuthStatus = (e: Event) => {
+      const kind = (e as CustomEvent<{ kind?: string }>).detail?.kind;
+      if (kind === 'auth_success') {
+        setNotice({ tone: 'success', text: wb.authSuccessNotice });
+      } else if (kind === 'signed_out') {
+        setNotice({ tone: 'info', text: wb.signedOutNotice });
+      }
+    };
+    window.addEventListener(AUTH_STATUS_EVENT, onAuthStatus);
+
     return () => {
       unsubscribe();
       window.removeEventListener('hashchange', applyHashRoute);
+      window.removeEventListener(AUTH_STATUS_EVENT, onAuthStatus);
     };
-  }, []);
-
-  const openAuthModal = (source: string) => {
-    trackEvent('auth_modal_open', { source });
-    setAuthModalOpen(true);
-  };
-
-  const handleStartAuth = (scope: '' | 'repo') => {
-    saveAuthReturnUrl(window.location.href);
-    window.location.href = getGithubAuthUrl(scope);
-  };
-
-  const handleSignOut = () => {
-    clearAccessInfo();
-    setAuthStatus({ status: 'info', message: 'Not connected', isAuthed: false });
-    fetchRateLimitStatus();
-    setAuthModalOpen(false);
-    setNotice({ tone: 'info', text: 'Signed out from GitHub Auth.' });
-  };
+  }, [wb]);
 
   const handleCancel = () => {
     abortRef.current?.abort();
     abortRef.current = null;
     setIsResolvingTree(false);
     setProgress(INITIAL_PROGRESS);
-    setNotice({ tone: 'info', text: 'Download cancelled.' });
+    setNotice({ tone: 'info', text: wb.cancelledNotice });
   };
 
   const handleApiError = (err: unknown) => {
     if (err instanceof GitHubApiError) {
       if (err.code === 'aborted') {
-        setNotice({ tone: 'info', text: 'Download cancelled.' });
+        setNotice({ tone: 'info', text: wb.cancelledNotice });
         return;
       }
       if (err.code === 'rate_limit') {
@@ -240,13 +213,13 @@ export function DownGitApp() {
         trackEvent('rate_limit_hit');
         trackEvent('download_error', { reason: 'rate_limit' });
         setNotice({ tone: 'warning', text: err.message });
-        openAuthModal('rate_limit');
+        requestOpenAuthModal('rate_limit');
         return;
       }
       if (err.code === 'unauthorized') {
         setNotice({ tone: 'error', text: err.message });
         trackEvent('download_error', { reason: 'unauthorized' });
-        openAuthModal('unauthorized');
+        requestOpenAuthModal('unauthorized');
         return;
       }
       trackEvent('download_error', { reason: err.code });
@@ -314,18 +287,20 @@ export function DownGitApp() {
 
       const apiNote =
         target.apiCallsUsed > 0
-          ? ` · ${target.apiCallsUsed} API ${target.apiCallsUsed === 1 ? 'call' : 'calls'}`
+          ? ` · ${target.apiCallsUsed} ${target.apiCallsUsed === 1 ? wb.apiCallWord : wb.apiCallsWord}`
           : '';
 
       if (outcome.failed > 0) {
         setNotice({
           tone: 'warning',
-          text: `Saved ${outcome.zipFileName} (${outcome.succeeded} files packaged, ${outcome.failed} failed${apiNote}).`
+          text: `${wb.savedPrefix} ${outcome.zipFileName} (${outcome.succeeded} ${wb.filesWord}, ${outcome.failed} ${wb.failedWord}${apiNote}).`
         });
       } else {
         setNotice({
           tone: 'success',
-          text: `Saved ${outcome.zipFileName} — ${outcome.succeeded} file${outcome.succeeded === 1 ? '' : 's'} (${formatBytes(outcome.totalBytes)}) in ${(outcome.durationMs / 1000).toFixed(1)}s${apiNote}.`
+          text: `${wb.savedPrefix} ${outcome.zipFileName} — ${outcome.succeeded} ${
+            outcome.succeeded === 1 ? wb.fileWord : wb.filesWord
+          } (${formatBytes(outcome.totalBytes)}) · ${(outcome.durationMs / 1000).toFixed(1)}s${apiNote}.`
         });
       }
     } catch (err) {
@@ -342,12 +317,11 @@ export function DownGitApp() {
     if (!parsed) {
       setNotice({
         tone: 'warning',
-        text: 'Please enter a valid GitHub repository, folder, or file URL.'
+        text: wb.invalidGitHubUrl
       });
       return;
     }
 
-    // Repo root or branch root -> direct GitHub archive (HEAD or specific branch)
     if (!parsed.decodedResPath) {
       const archiveUrl = getRepoArchiveUrl(parsed.owner, parsed.repo, parsed.branch);
       pickRandomPromo();
@@ -360,7 +334,6 @@ export function DownGitApp() {
       return;
     }
 
-    // If we already previewed this exact URL, download selected files directly
     if (
       previewTarget &&
       previewTarget.owner === parsed.owner &&
@@ -383,6 +356,7 @@ export function DownGitApp() {
     try {
       const target = await resolveGitHubTarget(parsed, controller.signal);
       if (target.kind === 'repo') {
+        abortRef.current = null;
         window.location.href = getRepoArchiveUrl(target.owner, target.repo, target.branch);
         pickRandomPromo();
         setShowPromoCard(true);
@@ -390,12 +364,14 @@ export function DownGitApp() {
         return;
       }
       if (target.files.length === 0) {
+        abortRef.current = null;
         setProgress(INITIAL_PROGRESS);
-        setNotice({ tone: 'warning', text: 'This directory appears to be empty.' });
+        setNotice({ tone: 'warning', text: wb.emptyDir });
         return;
       }
       await runZipDownload(target, target.files);
     } catch (err) {
+      abortRef.current = null;
       setProgress(INITIAL_PROGRESS);
       handleApiError(err);
     }
@@ -404,13 +380,14 @@ export function DownGitApp() {
   const handlePreviewTree = async () => {
     if (isBusy) return;
     setShowPromoCard(false);
+    setPendingExecDownload(null);
     setProgress(INITIAL_PROGRESS);
 
     const parsed = parseGitHubUrl(url);
     if (!parsed) {
       setNotice({
         tone: 'warning',
-        text: 'Please enter a valid GitHub folder or file URL to preview.'
+        text: wb.invalidPreviewUrl
       });
       return;
     }
@@ -420,9 +397,9 @@ export function DownGitApp() {
         : `https://github.com/${parsed.owner}/${parsed.repo}`;
       setNotice({
         tone: 'info',
-        text: 'This is a repository root URL (downloads the full repo via GitHub Archive). Open it on GitHub to pick a specific subfolder, then paste that folder link here.',
+        text: wb.repoRootNotice,
         actionLink: {
-          label: 'Open on GitHub',
+          label: wb.openOnGitHub,
           href: repoBrowseUrl
         }
       });
@@ -451,7 +428,7 @@ export function DownGitApp() {
   const handleCreateShareLink = () => {
     const parsed = parseGitHubUrl(url);
     if (!parsed) {
-      setNotice({ tone: 'warning', text: 'Please enter a valid GitHub URL first.' });
+      setNotice({ tone: 'warning', text: wb.invalidShareUrl });
       return;
     }
     const link = buildShareableLink(parsed.rawUrl, options);
@@ -467,7 +444,7 @@ export function DownGitApp() {
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
     } catch {
-      // fallback: user can select from textarea
+      // fallback: user can select from input
     }
   };
 
@@ -476,166 +453,21 @@ export function DownGitApp() {
       ? Math.round(((progress.completedFiles + progress.failedFiles) / progress.totalFiles) * 100)
       : 0;
 
-  const rateLimitResetText = useMemo(() => {
-    if (!rateLimit?.resetAt || rateLimit.resetAt <= Date.now()) return null;
-    const mins = Math.max(1, Math.ceil((rateLimit.resetAt - Date.now()) / 60000));
-    return mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
-  }, [rateLimit]);
-
-  const rateLimitPct =
-    rateLimit && rateLimit.limit > 0
-      ? Math.min(100, Math.round((rateLimit.remaining / rateLimit.limit) * 100))
-      : 0;
-
   return (
-    <div className="w-full">
-      {/* Top Navigation */}
-      <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-5 sm:px-6">
-        <a href="/" className="flex items-center gap-2.5">
-          <img
-            src="/favicon.svg"
-            alt="DownGit logo"
-            width={28}
-            height={28}
-            className="h-7 w-7 rounded-lg"
-          />
-          <div className="flex items-baseline gap-2">
-            <span className="text-base font-semibold tracking-tight text-neutral-900 dark:text-neutral-100">
-              DownGit
-            </span>
-            <span className="hidden text-xs text-neutral-400 dark:text-neutral-500 sm:inline">
-              by forthink
-            </span>
-          </div>
-        </a>
-
-        <div className="flex items-center gap-2">
-          <div className="group relative">
-            <button
-              type="button"
-              onClick={() => openAuthModal('header')}
-              aria-describedby="github-auth-popover"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 text-xs font-medium text-neutral-700 transition hover:border-neutral-300 hover:bg-neutral-100 hover:text-neutral-900 dark:border-neutral-800 dark:bg-[#141414] dark:text-neutral-300 dark:hover:border-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-            >
-              <GitHubIcon className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">GitHub Auth</span>
-              {rateLimit && (
-                <span
-                  className={`font-mono text-[11px] ${
-                    rateLimit.remaining <= 10
-                      ? 'text-amber-600 dark:text-amber-400'
-                      : 'text-neutral-400 dark:text-neutral-500'
-                  }`}
-                >
-                  {rateLimit.remaining.toLocaleString()}/{rateLimit.limit.toLocaleString()}
-                </span>
-              )}
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  authStatus.status === 'success'
-                    ? 'bg-emerald-500'
-                    : authStatus.status === 'danger'
-                    ? 'bg-rose-500'
-                    : 'bg-neutral-300 dark:bg-neutral-600'
-                }`}
-              />
-            </button>
-
-            {/* Hover / Focus Popover Card */}
-            <div
-              id="github-auth-popover"
-              role="tooltip"
-              className="pointer-events-none absolute right-0 top-full z-40 w-72 pt-2 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
-            >
-              <div className="rounded-xl border border-neutral-200 bg-white p-3.5 text-left shadow-lg dark:border-neutral-800 dark:bg-[#141414]">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
-                    {authStatus.isAuthed ? 'GitHub Connected' : 'GitHub API Quota'}
-                  </span>
-                  <span
-                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium ${
-                      authStatus.isAuthed
-                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                        : 'bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400'
-                    }`}
-                  >
-                    {authStatus.isAuthed ? '5,000 / hr' : 'Free · 60 / hr'}
-                  </span>
-                </div>
-
-                {rateLimit ? (
-                  <div className="mt-2.5">
-                    <div className="flex items-baseline justify-between text-[11px]">
-                      <span className="text-neutral-500 dark:text-neutral-400">
-                        Remaining
-                      </span>
-                      <span
-                        className={`font-mono font-medium ${
-                          rateLimit.remaining <= 10
-                            ? 'text-amber-600 dark:text-amber-400'
-                            : 'text-neutral-900 dark:text-neutral-100'
-                        }`}
-                      >
-                        {rateLimit.remaining.toLocaleString()} / {rateLimit.limit.toLocaleString()}
-                      </span>
-                    </div>
-                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800">
-                      <div
-                        className={`h-full rounded-full transition-all ${
-                          rateLimit.remaining <= 10
-                            ? 'bg-amber-500'
-                            : authStatus.isAuthed
-                            ? 'bg-emerald-500'
-                            : 'bg-neutral-900 dark:bg-neutral-200'
-                        }`}
-                        style={{ width: `${Math.max(2, rateLimitPct)}%` }}
-                      />
-                    </div>
-                    {rateLimitResetText && (
-                      <p className="mt-1 text-[11px] text-neutral-400 dark:text-neutral-500">
-                        Resets in {rateLimitResetText}
-                      </p>
-                    )}
-                  </div>
-                ) : (
-                  <p className="mt-2 text-[11px] text-neutral-400 dark:text-neutral-500">
-                    Checking live GitHub API quota...
-                  </p>
-                )}
-
-                <div className="mt-2.5 border-t border-neutral-100 pt-2.5 text-[11px] leading-relaxed text-neutral-600 dark:border-neutral-800 dark:text-neutral-400">
-                  {authStatus.isAuthed ? (
-                    <p>
-                      Authenticated as <span className="font-medium text-neutral-900 dark:text-neutral-100">{authStatus.message}</span>. Click to manage permissions or sign out.
-                    </p>
-                  ) : (
-                    <p>
-                      Connect GitHub to raise the limit from <span className="font-medium text-neutral-900 dark:text-neutral-100">60</span> to <span className="font-medium text-neutral-900 dark:text-neutral-100">5,000 req/hr</span> and download private repos.
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-          <ThemeToggle />
-        </div>
-      </header>
-
-      {/* Hero + Workbench */}
-      <section className="mx-auto w-full max-w-5xl px-4 pb-8 pt-6 sm:px-6 sm:pt-10">
+    <section className="mx-auto w-full max-w-5xl px-4 pb-8 pt-6 sm:px-6 sm:pt-10">
         <div className="text-center">
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 sm:text-3xl dark:text-neutral-100">
-            Download any GitHub folder or file as ZIP
+            {copy.hero.h1}
           </h1>
           <p className="mx-auto mt-2.5 max-w-2xl text-sm leading-relaxed text-neutral-500 dark:text-neutral-400">
-            Paste a GitHub directory or file link to package it directly in your browser—no git clone, no server uploads, and instant shareable download links.
+            {copy.hero.subtitle}
           </p>
         </div>
 
         {/* Main Workbench Card */}
         <div className="mt-6 rounded-xl border border-neutral-200 bg-white p-4 shadow-2xs sm:p-5 dark:border-neutral-800 dark:bg-[#141414]">
           <label htmlFor="github-url-input" className="sr-only">
-            GitHub folder or file URL
+            {wb.inputAriaLabel}
           </label>
           <div className="relative">
             <input
@@ -645,14 +477,16 @@ export function DownGitApp() {
               onChange={(e) => {
                 setUrl(e.target.value);
                 setPreviewTarget(null);
+                setShareLink('');
+                setCopiedLink(false);
                 setPendingExecDownload(null);
                 setShowPromoCard(false);
               }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleDirectDownload();
               }}
-              placeholder="https://github.com/owner/repo/tree/main/path/to/folder"
-              className="w-full rounded-lg border border-neutral-300 bg-neutral-50 py-2.5 pl-3.5 pr-9 font-mono text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-neutral-900 focus:bg-white dark:border-neutral-700 dark:bg-[#0d0d0d] dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:border-neutral-400"
+              placeholder={wb.placeholder}
+              className="w-full rounded-lg border border-neutral-300 bg-neutral-50 py-2.5 pl-3.5 pr-9 font-mono text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-neutral-900 focus:bg-white dark:border-neutral-700 dark:bg-[#0d0d0d] dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:border-neutral-400 dark:focus:bg-[#111111]"
             />
             {url && (
               <button
@@ -666,7 +500,7 @@ export function DownGitApp() {
                   setShowPromoCard(false);
                   setProgress(INITIAL_PROGRESS);
                 }}
-                aria-label="Clear URL"
+                aria-label={wb.clearUrl}
                 className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-neutral-400 transition hover:bg-neutral-200/70 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
               >
                 <X className="h-4 w-4" />
@@ -687,7 +521,7 @@ export function DownGitApp() {
               ) : (
                 <Download className="h-4 w-4" />
               )}
-              Download ZIP
+              {wb.downloadZip}
             </button>
 
             <button
@@ -701,7 +535,7 @@ export function DownGitApp() {
               ) : (
                 <FolderTree className="h-4 w-4" />
               )}
-              Preview Files
+              {wb.previewFiles}
             </button>
 
             <button
@@ -710,7 +544,7 @@ export function DownGitApp() {
               className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-sm font-medium text-neutral-700 transition hover:border-neutral-300 hover:bg-neutral-100 hover:text-neutral-900 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:border-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-white"
             >
               <Link2 className="h-4 w-4" />
-              Share Link
+              {wb.shareLink}
             </button>
 
             <button
@@ -719,7 +553,7 @@ export function DownGitApp() {
               className="ml-auto inline-flex items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
-              Options
+              {wb.options}
               {showAdvanced ? (
                 <ChevronUp className="h-3.5 w-3.5" />
               ) : (
@@ -736,15 +570,15 @@ export function DownGitApp() {
                   htmlFor="opt-filename"
                   className="block text-xs font-medium text-neutral-600 dark:text-neutral-400"
                 >
-                  Custom ZIP filename (optional)
+                  {wb.customFilenameLabel}
                 </label>
                 <input
                   id="opt-filename"
                   type="text"
                   value={options.fileName}
                   onChange={(e) => setOptions({ ...options, fileName: e.target.value })}
-                  placeholder="e.g. my-icons"
-                  className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs text-neutral-800 outline-none focus:border-neutral-500 dark:border-neutral-800 dark:bg-[#141414] dark:text-neutral-200 dark:placeholder:text-neutral-500 dark:focus:border-neutral-600"
+                  placeholder={wb.customFilenamePlaceholder}
+                  className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs text-neutral-800 outline-none focus:border-neutral-500 dark:border-neutral-700 dark:bg-[#141414] dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:border-neutral-400 dark:focus:bg-[#181818]"
                 />
               </div>
 
@@ -753,7 +587,7 @@ export function DownGitApp() {
                   htmlFor="opt-rootdir"
                   className="block text-xs font-medium text-neutral-600 dark:text-neutral-400"
                 >
-                  Root folder inside ZIP
+                  {wb.rootDirLabel}
                 </label>
                 <div className="mt-1 flex gap-2">
                   <select
@@ -765,11 +599,11 @@ export function DownGitApp() {
                         rootDirectoryMode: e.target.value as DownloadOptions['rootDirectoryMode']
                       })
                     }
-                    className="rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-800 outline-none focus:border-neutral-500 dark:border-neutral-800 dark:bg-[#141414] dark:text-neutral-200 dark:focus:border-neutral-600"
+                    className="rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-800 outline-none focus:border-neutral-500 dark:border-neutral-700 dark:bg-[#141414] dark:text-neutral-100 dark:focus:border-neutral-400 dark:focus:bg-[#181818]"
                   >
-                    <option value="default">Default (folder name)</option>
-                    <option value="none">None (flatten root)</option>
-                    <option value="custom">Custom name</option>
+                    <option value="default">{wb.rootDirDefault}</option>
+                    <option value="none">{wb.rootDirNone}</option>
+                    <option value="custom">{wb.rootDirCustom}</option>
                   </select>
                   {options.rootDirectoryMode === 'custom' && (
                     <input
@@ -778,8 +612,8 @@ export function DownGitApp() {
                       onChange={(e) =>
                         setOptions({ ...options, customRootDirectory: e.target.value })
                       }
-                      placeholder="Folder name"
-                      className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-800 outline-none focus:border-neutral-500 dark:border-neutral-800 dark:bg-[#141414] dark:text-neutral-200 dark:placeholder:text-neutral-500 dark:focus:border-neutral-600"
+                      placeholder={wb.rootDirCustomPlaceholder}
+                      className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-800 outline-none focus:border-neutral-500 dark:border-neutral-700 dark:bg-[#141414] dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:border-neutral-400 dark:focus:bg-[#181818]"
                     />
                   )}
                 </div>
@@ -793,18 +627,17 @@ export function DownGitApp() {
               <div className="flex min-w-0 flex-1 items-start gap-2 leading-relaxed">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                 <span>
-                  This download contains{' '}
+                  {wb.execWarningPrefix}{' '}
                   <strong className="font-semibold">
-                    {pendingExecDownload.execFiles.length} executable file
-                    {pendingExecDownload.execFiles.length === 1 ? '' : 's'}
+                    {pendingExecDownload.execFiles.length}{' '}
+                    {pendingExecDownload.execFiles.length === 1 ? wb.fileWord : wb.filesWord}
                   </strong>{' '}
                   (
                   {pendingExecDownload.execFiles
                     .slice(0, 3)
                     .map((f) => f.relativePath.split('/').pop())
                     .join(', ')}
-                  {pendingExecDownload.execFiles.length > 3 ? ', …' : ''}). Only download and run
-                  files from GitHub repositories you trust.
+                  {pendingExecDownload.execFiles.length > 3 ? ', …' : ''}). {wb.execWarningSuffix}
                 </span>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -813,7 +646,7 @@ export function DownGitApp() {
                   onClick={() => setPendingExecDownload(null)}
                   className="rounded-lg border border-amber-300/80 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition hover:bg-neutral-100 dark:border-neutral-700 dark:bg-[#141414] dark:text-neutral-300 dark:hover:bg-neutral-800"
                 >
-                  Cancel
+                  {wb.cancel}
                 </button>
                 <button
                   type="button"
@@ -822,7 +655,7 @@ export function DownGitApp() {
                   }
                   className="rounded-lg bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-neutral-800 dark:bg-neutral-100 dark:text-neutral-950 dark:hover:bg-white"
                 >
-                  Download anyway
+                  {wb.downloadAnyway}
                 </button>
               </div>
             </div>
@@ -833,17 +666,15 @@ export function DownGitApp() {
             <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300/80 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-200">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                <span>
-                  GitHub API rate limit reached (60 req/hr anonymous). Connect GitHub Auth to unlock 5,000 req/hr.
-                </span>
+                <span>{wb.rateLimitBanner}</span>
               </div>
               <button
                 type="button"
-                onClick={() => openAuthModal('rate_limit_banner')}
+                onClick={() => requestOpenAuthModal('rate_limit_banner')}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-neutral-800 dark:bg-neutral-100 dark:text-neutral-950 dark:hover:bg-white"
               >
                 <GitHubIcon className="h-3.5 w-3.5" />
-                Sign in with GitHub
+                {wb.signInWithGitHub}
               </button>
             </div>
           )}
@@ -884,17 +715,17 @@ export function DownGitApp() {
             <div className="mt-3.5 rounded-lg border border-neutral-200 bg-neutral-50 p-3.5 dark:border-neutral-800 dark:bg-[#0d0d0d]">
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="font-medium text-neutral-700 dark:text-neutral-200">
-                  {progress.phase === 'resolving' && 'Fetching repository tree from GitHub...'}
+                  {progress.phase === 'resolving' && wb.resolving}
                   {progress.phase === 'downloading' &&
-                    `Downloading ${progress.completedFiles} / ${progress.totalFiles} files (${formatBytes(progress.downloadedBytes)})`}
-                  {progress.phase === 'zipping' && 'Compressing ZIP archive locally...'}
+                    `${wb.downloadingLabel} ${progress.completedFiles} / ${progress.totalFiles} (${formatBytes(progress.downloadedBytes)})`}
+                  {progress.phase === 'zipping' && wb.zipping}
                 </span>
                 <button
                   type="button"
                   onClick={handleCancel}
                   className="rounded-md px-2 py-0.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-300"
                 >
-                  Cancel
+                  {wb.cancel}
                 </button>
               </div>
               <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
@@ -921,7 +752,7 @@ export function DownGitApp() {
                 <span className="font-medium text-neutral-900 dark:text-neutral-100">
                   {activePromo.headline}
                 </span>{' '}
-                Try{' '}
+                {copy.ui.tryLabel}{' '}
                 <a
                   href={buildUtmUrl(activePromo.baseUrl, 'download_card', activePromo.slug)}
                   target="_blank"
@@ -941,7 +772,7 @@ export function DownGitApp() {
               <button
                 type="button"
                 onClick={() => setShowPromoCard(false)}
-                aria-label="Dismiss suggestion"
+                aria-label={copy.ui.dismissSuggestion}
                 className="shrink-0 rounded-md p-1 text-neutral-400 transition hover:bg-neutral-200/70 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
               >
                 <X className="h-3.5 w-3.5" />
@@ -954,7 +785,7 @@ export function DownGitApp() {
             <div className="mt-3.5 rounded-lg border border-neutral-200 bg-neutral-50 p-3 dark:border-neutral-800 dark:bg-[#0d0d0d]">
               <div className="mb-1.5 flex items-center justify-between">
                 <span className="text-xs font-medium text-neutral-600 dark:text-neutral-400">
-                  Direct Download Link (compatible with legacy DownGit URLs)
+                  {wb.directDownloadLinkLabel}
                 </span>
                 <button
                   type="button"
@@ -962,7 +793,7 @@ export function DownGitApp() {
                   className="inline-flex items-center gap-1 rounded-md bg-neutral-900 px-2.5 py-1 text-xs font-medium text-white transition hover:bg-neutral-800 dark:bg-neutral-100 dark:text-neutral-950 dark:hover:bg-white"
                 >
                   {copiedLink ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                  {copiedLink ? 'Copied' : 'Copy'}
+                  {copiedLink ? wb.copied : wb.copy}
                 </button>
               </div>
               <input
@@ -970,18 +801,18 @@ export function DownGitApp() {
                 readOnly
                 value={shareLink}
                 onFocus={(e) => e.currentTarget.select()}
-                className="w-full rounded-md border border-neutral-200 bg-white px-3 py-1.5 font-mono text-xs text-neutral-700 outline-none dark:border-neutral-800 dark:bg-[#141414] dark:text-neutral-200"
+                className="w-full rounded-md border border-neutral-200 bg-white px-3 py-1.5 font-mono text-xs text-neutral-700 outline-none focus:border-neutral-400 dark:border-neutral-700 dark:bg-[#141414] dark:text-neutral-100 dark:focus:border-neutral-500"
               />
             </div>
           )}
 
-          {/* Recent Local History — hidden while Preview Files is open so the file list sits right under the action buttons */}
+          {/* Recent Local History — hidden while Preview Files is open */}
           {history.length > 0 && !previewTarget && (
             <div className="mt-4 border-t border-neutral-100 pt-3.5 dark:border-neutral-800/80">
               <div className="mb-2 flex items-center justify-between">
                 <span className="inline-flex items-center gap-1 text-xs font-medium text-neutral-500 dark:text-neutral-400">
                   <Clock className="h-3.5 w-3.5" />
-                  Recent
+                  {wb.recent}
                 </span>
                 <button
                   type="button"
@@ -992,7 +823,7 @@ export function DownGitApp() {
                   className="inline-flex items-center gap-1 text-xs text-neutral-400 transition hover:text-rose-600 dark:hover:text-rose-400"
                 >
                   <Trash2 className="h-3 w-3" />
-                  Clear
+                  {wb.clear}
                 </button>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -1003,7 +834,10 @@ export function DownGitApp() {
                     onClick={() => {
                       setUrl(item.url);
                       setPreviewTarget(null);
+                      setShareLink('');
+                      setCopiedLink(false);
                       setNotice(null);
+                      setPendingExecDownload(null);
                       setShowPromoCard(false);
                     }}
                     className="max-w-[340px] truncate rounded-md border border-neutral-200 bg-neutral-50 px-2.5 py-1 font-mono text-[11px] text-neutral-600 transition hover:border-neutral-400 hover:bg-white hover:text-neutral-900 dark:border-neutral-800 dark:bg-[#0d0d0d] dark:text-neutral-400 dark:hover:border-neutral-600 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
@@ -1017,10 +851,13 @@ export function DownGitApp() {
           )}
         </div>
 
-        {/* Interactive File Tree Preview — sits directly under the workbench card with zero distractions in between */}
+        {/* Interactive File Tree Preview */}
         {previewTarget && previewTarget.files.length > 0 && (
           <Suspense fallback={null}>
             <FileTreePreview
+              copy={copy.fileTree}
+              apiCallWord={wb.apiCallWord}
+              apiCallsWord={wb.apiCallsWord}
               target={previewTarget}
               rateLimit={rateLimit}
               selectedPaths={selectedPaths}
@@ -1036,19 +873,5 @@ export function DownGitApp() {
           </Suspense>
         )}
       </section>
-
-      {authModalOpen && (
-        <Suspense fallback={null}>
-          <AuthModal
-            open={authModalOpen}
-            authStatus={authStatus}
-            rateLimit={rateLimit}
-            onClose={() => setAuthModalOpen(false)}
-            onStartAuth={handleStartAuth}
-            onSignOut={handleSignOut}
-          />
-        </Suspense>
-      )}
-    </div>
   );
 }

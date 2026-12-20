@@ -1,0 +1,227 @@
+---
+import { getClientCopy, getLocalePath, getSubpageCopy, LOCALE_META, LOCALES, type Locale } from '../i18n';
+import { HeaderAuthWidget } from './HeaderAuthWidget';
+
+interface Props {
+  locale?: Locale;
+  active?: 'home' | 'guides' | 'tools';
+  routeSuffix?: string;
+  showAuth?: boolean;
+}
+
+const { locale = 'en', active, routeSuffix = '/', showAuth = false } = Astro.props;
+const sub = getSubpageCopy(locale);
+const clientCopy = getClientCopy(locale);
+const ui = clientCopy.ui;
+const localeMeta = LOCALE_META[locale];
+const homePath = getLocalePath(locale, '/');
+const guidesPath = getLocalePath(locale, '/guides/');
+const toolsPath = getLocalePath(locale, '/tools/');
+---
+
+<header class="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-5 sm:px-6">
+  <div class="flex min-w-0 items-center gap-5">
+    <a href={homePath} class="flex shrink-0 items-center gap-2.5">
+      <img
+        src="/favicon.svg"
+        alt="DownGit logo"
+        width={28}
+        height={28}
+        class="h-7 w-7 rounded-lg"
+      />
+      <span class="text-base font-semibold tracking-tight text-neutral-900 dark:text-neutral-100">
+        DownGit
+      </span>
+    </a>
+
+    <nav aria-label="Primary" class="flex shrink-0 items-center gap-4 text-xs font-medium">
+      <a
+        href={homePath}
+        aria-current={active === 'home' ? 'page' : undefined}
+        class:list={[
+          'hidden whitespace-nowrap transition hover:text-neutral-900 sm:inline dark:hover:text-neutral-100',
+          active === 'home'
+            ? 'text-neutral-900 dark:text-neutral-100'
+            : 'text-neutral-500 dark:text-neutral-400'
+        ]}
+      >
+        {sub.nav.downloader}
+      </a>
+      <a
+        href={guidesPath}
+        aria-current={active === 'guides' ? 'page' : undefined}
+        class:list={[
+          'whitespace-nowrap transition hover:text-neutral-900 dark:hover:text-neutral-100',
+          active === 'guides'
+            ? 'text-neutral-900 dark:text-neutral-100'
+            : 'text-neutral-500 dark:text-neutral-400'
+        ]}
+      >
+        {sub.nav.guides}
+      </a>
+      <div class="group relative">
+        <a
+          href={toolsPath}
+          aria-current={active === 'tools' ? 'page' : undefined}
+          class:list={[
+            'whitespace-nowrap transition hover:text-neutral-900 dark:hover:text-neutral-100',
+            active === 'tools'
+              ? 'text-neutral-900 dark:text-neutral-100'
+              : 'text-neutral-500 dark:text-neutral-400'
+          ]}
+        >
+          {sub.nav.urlConverter}
+        </a>
+        <div class="pointer-events-none absolute left-0 top-full z-40 hidden w-56 pt-2 opacity-0 transition-opacity duration-150 sm:block sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 sm:group-focus-within:pointer-events-auto sm:group-focus-within:opacity-100">
+          <div class="rounded-xl border border-neutral-200 bg-white p-1.5 shadow-lg dark:border-neutral-800 dark:bg-[#141414]">
+            {clientCopy.toolItems.map((item) => {
+              const isItemActive = routeSuffix === item.pathSuffix;
+              return (
+                <a
+                  href={getLocalePath(locale, item.pathSuffix)}
+                  class:list={[
+                    'flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs transition',
+                    isItemActive
+                      ? 'bg-neutral-100 font-medium text-neutral-900 dark:bg-neutral-800 dark:text-white'
+                      : 'text-neutral-700 hover:bg-neutral-50 hover:text-neutral-950 dark:text-neutral-300 dark:hover:bg-neutral-800/70 dark:hover:text-white'
+                  ]}
+                >
+                  <span class="truncate font-medium">{item.title}</span>
+                  <span class="shrink-0 rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] font-medium text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
+                    {item.badge}
+                  </span>
+                </a>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </nav>
+  </div>
+
+  <div class="flex shrink-0 items-center gap-2">
+    {showAuth && (
+      <HeaderAuthWidget
+        client:idle
+        locale={locale}
+        copy={{
+          githubAuth: clientCopy.nav.githubAuth,
+          popover: clientCopy.popover,
+          authModal: clientCopy.authModal,
+          ui: clientCopy.ui
+        }}
+      />
+    )}
+    <div class="group relative" data-lang-dropdown>
+      <button
+        type="button"
+        data-lang-toggle
+        aria-expanded="false"
+        aria-haspopup="menu"
+        aria-label={sub.nav.languageLabel}
+        class="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-neutral-200 bg-white px-2.5 text-xs font-medium text-neutral-600 transition hover:border-neutral-300 hover:bg-neutral-100 hover:text-neutral-900 dark:border-neutral-800 dark:bg-[#141414] dark:text-neutral-400 dark:hover:border-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-3.5 w-3.5">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+          <path d="M2 12h20" />
+        </svg>
+        <span>{localeMeta.shortLabel}</span>
+      </button>
+      <div
+        data-lang-menu
+        class="pointer-events-none absolute right-0 top-full z-40 w-36 pt-1.5 opacity-0 transition-opacity duration-150 sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 sm:group-focus-within:pointer-events-auto sm:group-focus-within:opacity-100"
+      >
+        <div class="rounded-xl border border-neutral-200 bg-white p-1 shadow-lg dark:border-neutral-800 dark:bg-[#141414]">
+          {LOCALES.map((loc) => {
+            const item = LOCALE_META[loc];
+            const isActive = loc === locale;
+            return (
+              <a
+                href={getLocalePath(loc, routeSuffix)}
+                hreflang={item.hreflang}
+                class:list={[
+                  'flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition',
+                  isActive
+                    ? 'bg-neutral-100 font-medium text-neutral-900 dark:bg-neutral-800 dark:text-neutral-100'
+                    : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800/70 dark:hover:text-neutral-100'
+                ]}
+              >
+                <span>{item.label}</span>
+                {isActive && <span>✓</span>}
+              </a>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+
+    <button
+      type="button"
+      data-theme-toggle
+      data-light-label={ui.switchToLight}
+      data-dark-label={ui.switchToDark}
+      aria-label={ui.switchToDark}
+      title={ui.switchToDark}
+      class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-200 bg-white text-neutral-600 transition hover:border-neutral-300 hover:bg-neutral-100 hover:text-neutral-900 dark:border-neutral-800 dark:bg-[#141414] dark:text-neutral-400 dark:hover:border-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="hidden h-4 w-4 dark:block">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" />
+      </svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="block h-4 w-4 dark:hidden">
+        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+      </svg>
+    </button>
+  </div>
+</header>
+
+<script is:inline>
+  (function () {
+    var root = document.documentElement;
+    var themeBtn = document.querySelector('[data-theme-toggle]');
+    if (themeBtn) {
+      var syncThemeLabel = function () {
+        var isDark = root.classList.contains('dark');
+        var label = isDark ? themeBtn.getAttribute('data-light-label') : themeBtn.getAttribute('data-dark-label');
+        if (label) {
+          themeBtn.setAttribute('aria-label', label);
+          themeBtn.setAttribute('title', label);
+        }
+      };
+      syncThemeLabel();
+      themeBtn.addEventListener('click', function () {
+        var next = !root.classList.contains('dark');
+        root.classList.toggle('dark', next);
+        try {
+          localStorage.setItem('downgit-theme', next ? 'dark' : 'light');
+        } catch (e) {}
+        syncThemeLabel();
+      });
+    }
+
+    var dropdown = document.querySelector('[data-lang-dropdown]');
+    var langBtn = dropdown && dropdown.querySelector('[data-lang-toggle]');
+    var langMenu = dropdown && dropdown.querySelector('[data-lang-menu]');
+    if (dropdown && langBtn && langMenu) {
+      var setMenuOpen = function (open) {
+        langBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        langMenu.classList.toggle('pointer-events-none', !open);
+        langMenu.classList.toggle('opacity-0', !open);
+        langMenu.classList.toggle('pointer-events-auto', open);
+        langMenu.classList.toggle('opacity-100', open);
+      };
+      langBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var isOpen = langBtn.getAttribute('aria-expanded') === 'true';
+        setMenuOpen(!isOpen);
+      });
+      document.addEventListener('click', function (e) {
+        if (!dropdown.contains(e.target)) setMenuOpen(false);
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') setMenuOpen(false);
+      });
+    }
+  })();
+</script>
