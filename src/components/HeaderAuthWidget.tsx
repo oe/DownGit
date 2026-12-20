@@ -233,6 +233,35 @@ export function HeaderAuthWidget({ locale, copy }: HeaderAuthWidgetProps) {
                     </p>
                   </div>
                 )}
+
+                {authStatus.isAuthed ? (
+                  <div className="mt-2.5 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openAuthModal('header_popover_manage')}
+                      className="flex-1 rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-center text-[11px] font-medium text-neutral-800 transition hover:border-neutral-300 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:border-neutral-600 dark:hover:bg-neutral-800"
+                    >
+                      {copy.authModal.title}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSignOut}
+                      className="rounded-lg border border-neutral-200 px-2.5 py-1.5 text-[11px] font-medium text-rose-600 transition hover:border-rose-200 hover:bg-rose-50 dark:border-neutral-700 dark:text-rose-400 dark:hover:border-rose-900/60 dark:hover:bg-rose-950/30"
+                    >
+                      {copy.authModal.signOut}
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => openAuthModal('header_popover')}
+                    className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-neutral-900 px-3 py-1.5 text-[11px] font-medium text-white transition hover:bg-neutral-800 dark:bg-neutral-100 dark:text-neutral-950 dark:hover:bg-white"
+                  >
+                    <GitHubIcon className="h-3.5 w-3.5" />
+                    {copy.authModal.continueWithGitHub}
+                  </button>
+                )}
+
                 <a
                   href={getLocalePath(locale, '/guides/github-api-rate-limit/')}
                   className="mt-2 inline-block font-medium text-neutral-700 underline decoration-neutral-300 underline-offset-2 transition hover:text-neutral-950 hover:decoration-neutral-900 dark:text-neutral-300 dark:decoration-neutral-700 dark:hover:text-white dark:hover:decoration-neutral-300"
