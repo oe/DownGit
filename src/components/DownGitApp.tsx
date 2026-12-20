@@ -82,6 +82,18 @@ interface DownGitAppProps {
 
 export function DownGitApp({ locale = 'en', copy, promos }: DownGitAppProps) {
   const wb = copy.workbench;
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el || el.value) return;
+    if (window.location.hash) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('url') || params.has('repo')) return;
+    if (window.matchMedia('(pointer: fine)').matches) {
+      el.focus({ preventScroll: true });
+    }
+  }, []);
 
   const [url, setUrl] = useState('');
   const [options, setOptions] = useState<DownloadOptions>({
@@ -471,6 +483,7 @@ export function DownGitApp({ locale = 'en', copy, promos }: DownGitAppProps) {
           </label>
           <div className="relative">
             <input
+              ref={inputRef}
               id="github-url-input"
               type="url"
               value={url}
@@ -486,7 +499,7 @@ export function DownGitApp({ locale = 'en', copy, promos }: DownGitAppProps) {
                 if (e.key === 'Enter') handleDirectDownload();
               }}
               placeholder={wb.placeholder}
-              className="w-full rounded-lg border border-neutral-300 bg-neutral-50 py-2.5 pl-3.5 pr-9 font-mono text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-neutral-900 focus:bg-white dark:border-neutral-700 dark:bg-[#0d0d0d] dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:border-neutral-400 dark:focus:bg-[#111111]"
+              className="w-full rounded-lg border border-neutral-300 bg-white py-2.5 pl-3.5 pr-9 font-mono text-sm text-neutral-900 shadow-2xs outline-none transition placeholder:text-neutral-500/80 hover:border-neutral-400 focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/10 dark:border-neutral-600 dark:bg-[#1b1b1b] dark:text-neutral-100 dark:placeholder:text-neutral-400 dark:hover:border-neutral-500 dark:focus:border-neutral-300 dark:focus:ring-2 dark:focus:ring-white/15"
             />
             {url && (
               <button
@@ -578,7 +591,7 @@ export function DownGitApp({ locale = 'en', copy, promos }: DownGitAppProps) {
                   value={options.fileName}
                   onChange={(e) => setOptions({ ...options, fileName: e.target.value })}
                   placeholder={wb.customFilenamePlaceholder}
-                  className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs text-neutral-800 outline-none focus:border-neutral-500 dark:border-neutral-700 dark:bg-[#141414] dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:border-neutral-400 dark:focus:bg-[#181818]"
+                  className="mt-1 w-full rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs text-neutral-800 outline-none transition placeholder:text-neutral-500/80 hover:border-neutral-400 focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/10 dark:border-neutral-600 dark:bg-[#1b1b1b] dark:text-neutral-100 dark:placeholder:text-neutral-400 dark:hover:border-neutral-500 dark:focus:border-neutral-300 dark:focus:ring-2 dark:focus:ring-white/15"
                 />
               </div>
 
@@ -613,7 +626,7 @@ export function DownGitApp({ locale = 'en', copy, promos }: DownGitAppProps) {
                         setOptions({ ...options, customRootDirectory: e.target.value })
                       }
                       placeholder={wb.rootDirCustomPlaceholder}
-                      className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-800 outline-none focus:border-neutral-500 dark:border-neutral-700 dark:bg-[#141414] dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:border-neutral-400 dark:focus:bg-[#181818]"
+                      className="min-w-0 flex-1 rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-800 outline-none transition placeholder:text-neutral-500/80 hover:border-neutral-400 focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/10 dark:border-neutral-600 dark:bg-[#1b1b1b] dark:text-neutral-100 dark:placeholder:text-neutral-400 dark:hover:border-neutral-500 dark:focus:border-neutral-300 dark:focus:ring-2 dark:focus:ring-white/15"
                     />
                   )}
                 </div>

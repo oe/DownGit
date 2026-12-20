@@ -344,7 +344,7 @@ export function FileTreePreview({
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder={t.filterPlaceholder}
-            className="w-full rounded-lg border border-neutral-200 bg-neutral-50 py-1.5 pl-8 pr-3 text-xs text-neutral-800 outline-none focus:border-neutral-400 focus:bg-white dark:border-neutral-700 dark:bg-[#0d0d0d] dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:border-neutral-500 dark:focus:bg-[#111111]"
+            className="w-full rounded-lg border border-neutral-300 bg-white py-1.5 pl-8 pr-3 text-xs text-neutral-800 outline-none transition placeholder:text-neutral-500/80 hover:border-neutral-400 focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/10 dark:border-neutral-600 dark:bg-[#1b1b1b] dark:text-neutral-100 dark:placeholder:text-neutral-400 dark:hover:border-neutral-500 dark:focus:border-neutral-300 dark:focus:ring-2 dark:focus:ring-white/15"
           />
         </div>
         <button

@@ -162,6 +162,7 @@ export interface ClientAppCopy {
     dismissSuggestion: string;
     switchToLight: string;
     switchToDark: string;
+    switchToSystem: string;
     notConnected: string;
     checking: string;
     authExpired: string;

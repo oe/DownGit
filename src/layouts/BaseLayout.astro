@@ -160,8 +160,10 @@ const jsonLd = customJsonLd || defaultJsonLd;
       (function () {
         try {
           var saved = localStorage.getItem('downgit-theme');
+          var mode = saved === 'light' || saved === 'dark' ? saved : 'system';
           var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-          if (saved === 'dark' || (!saved && prefersDark)) {
+          document.documentElement.dataset.themeMode = mode;
+          if (mode === 'dark' || (mode === 'system' && prefersDark)) {
             document.documentElement.classList.add('dark');
           }
         } catch (e) {}

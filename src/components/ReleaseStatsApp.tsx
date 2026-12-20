@@ -134,7 +134,19 @@ export function ReleaseStatsApp({ copy }: ReleaseStatsAppProps) {
   const [hoveredRelease, setHoveredRelease] = useState<ReleaseEntry | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const hasData = Boolean(summary && summary.releases.length > 0);
+
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el || el.value) return;
+    if (window.location.hash) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('url') || params.has('repo')) return;
+    if (window.matchMedia('(pointer: fine)').matches) {
+      el.focus({ preventScroll: true });
+    }
+  }, []);
 
   // Collapse static Hero & hide verbose subtitle once dashboard data loads
   useEffect(() => {
@@ -405,6 +417,7 @@ export function ReleaseStatsApp({ copy }: ReleaseStatsAppProps) {
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[220px] flex-1">
             <input
+              ref={inputRef}
               id="release-repo-input"
               type="text"
               value={input}
@@ -416,7 +429,7 @@ export function ReleaseStatsApp({ copy }: ReleaseStatsAppProps) {
                 if (e.key === 'Enter') runFetch(input);
               }}
               placeholder={copy.placeholder}
-              className={`w-full rounded-lg border border-neutral-300 bg-neutral-50 pl-3.5 pr-9 font-mono text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-neutral-900 focus:bg-white dark:border-neutral-700 dark:bg-[#0d0d0d] dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:border-neutral-400 dark:focus:bg-[#111111] ${
+              className={`w-full rounded-lg border border-neutral-300 bg-white pl-3.5 pr-9 font-mono text-neutral-900 shadow-2xs outline-none transition placeholder:text-neutral-500/80 hover:border-neutral-400 focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/10 dark:border-neutral-600 dark:bg-[#1b1b1b] dark:text-neutral-100 dark:placeholder:text-neutral-400 dark:hover:border-neutral-500 dark:focus:border-neutral-300 dark:focus:ring-2 dark:focus:ring-white/15 ${
                 hasData ? 'py-1.5 text-xs' : 'py-2.5 text-sm'
               }`}
             />
@@ -784,7 +797,7 @@ export function ReleaseStatsApp({ copy }: ReleaseStatsAppProps) {
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               placeholder={copy.filterPlaceholder}
-              className="w-full rounded-xl border border-neutral-200 bg-white py-2 pl-9 pr-3 text-xs text-neutral-800 outline-none focus:border-neutral-400 dark:border-neutral-800 dark:bg-[#141414] dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:border-neutral-600"
+              className="w-full rounded-xl border border-neutral-300 bg-white py-2 pl-9 pr-3 text-xs text-neutral-800 shadow-2xs outline-none transition placeholder:text-neutral-500/80 hover:border-neutral-400 focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/10 dark:border-neutral-600 dark:bg-[#1b1b1b] dark:text-neutral-100 dark:placeholder:text-neutral-400 dark:hover:border-neutral-500 dark:focus:border-neutral-300 dark:focus:ring-2 dark:focus:ring-white/15"
             />
           </div>
 

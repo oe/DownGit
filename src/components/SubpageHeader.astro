@@ -161,15 +161,21 @@ const toolsPath = getLocalePath(locale, '/tools/');
       data-theme-toggle
       data-light-label={ui.switchToLight}
       data-dark-label={ui.switchToDark}
+      data-system-label={ui.switchToSystem}
       aria-label={ui.switchToDark}
       title={ui.switchToDark}
       class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-200 bg-white text-neutral-600 transition hover:border-neutral-300 hover:bg-neutral-100 hover:text-neutral-900 dark:border-neutral-800 dark:bg-[#141414] dark:text-neutral-400 dark:hover:border-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
     >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="hidden h-4 w-4 dark:block">
+      <svg data-theme-icon="system" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4">
+        <rect width="20" height="14" x="2" y="3" rx="2" />
+        <line x1="8" x2="16" y1="21" y2="21" />
+        <line x1="12" x2="12" y1="17" y2="21" />
+      </svg>
+      <svg data-theme-icon="light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="hidden h-4 w-4">
         <circle cx="12" cy="12" r="4" />
         <path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" />
       </svg>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="block h-4 w-4 dark:hidden">
+      <svg data-theme-icon="dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="hidden h-4 w-4">
         <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
       </svg>
     </button>
@@ -181,23 +187,58 @@ const toolsPath = getLocalePath(locale, '/tools/');
     var root = document.documentElement;
     var themeBtn = document.querySelector('[data-theme-toggle]');
     if (themeBtn) {
-      var syncThemeLabel = function () {
-        var isDark = root.classList.contains('dark');
-        var label = isDark ? themeBtn.getAttribute('data-light-label') : themeBtn.getAttribute('data-dark-label');
-        if (label) {
-          themeBtn.setAttribute('aria-label', label);
-          themeBtn.setAttribute('title', label);
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      var icons = themeBtn.querySelectorAll('[data-theme-icon]');
+      var readMode = function () {
+        try {
+          var saved = localStorage.getItem('downgit-theme');
+          return saved === 'light' || saved === 'dark' ? saved : 'system';
+        } catch (e) {
+          return 'system';
         }
       };
-      syncThemeLabel();
+      var getNextMode = function (curr) {
+        if (mq.matches) {
+          return curr === 'system' ? 'light' : curr === 'light' ? 'dark' : 'system';
+        }
+        return curr === 'system' ? 'dark' : curr === 'dark' ? 'light' : 'system';
+      };
+      var getLabelForMode = function (m) {
+        return m === 'light'
+          ? themeBtn.getAttribute('data-light-label')
+          : m === 'dark'
+            ? themeBtn.getAttribute('data-dark-label')
+            : themeBtn.getAttribute('data-system-label');
+      };
+      var mode = readMode();
+      var applyTheme = function (m) {
+        mode = m;
+        root.classList.toggle('dark', m === 'dark' || (m === 'system' && mq.matches));
+        root.dataset.themeMode = m;
+        for (var i = 0; i < icons.length; i++) {
+          var iconMode = icons[i].getAttribute('data-theme-icon');
+          icons[i].classList.toggle('hidden', iconMode !== m);
+        }
+        var nextLabel = getLabelForMode(getNextMode(m));
+        if (nextLabel) {
+          themeBtn.setAttribute('aria-label', nextLabel);
+          themeBtn.setAttribute('title', nextLabel);
+        }
+      };
+      applyTheme(mode);
       themeBtn.addEventListener('click', function () {
-        var next = !root.classList.contains('dark');
-        root.classList.toggle('dark', next);
+        var next = getNextMode(mode);
         try {
-          localStorage.setItem('downgit-theme', next ? 'dark' : 'light');
+          if (next === 'system') localStorage.removeItem('downgit-theme');
+          else localStorage.setItem('downgit-theme', next);
         } catch (e) {}
-        syncThemeLabel();
+        applyTheme(next);
       });
+      if (mq.addEventListener) {
+        mq.addEventListener('change', function () {
+          if (mode === 'system') applyTheme('system');
+        });
+      }
     }
 
     var dropdown = document.querySelector('[data-lang-dropdown]');

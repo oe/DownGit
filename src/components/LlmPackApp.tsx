@@ -46,6 +46,18 @@ export function LlmPackApp({ locale, copy }: LlmPackAppProps) {
   const [showFullPreview, setShowFullPreview] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el || el.value) return;
+    if (window.location.hash) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('url') || params.has('repo')) return;
+    if (window.matchMedia('(pointer: fine)').matches) {
+      el.focus({ preventScroll: true });
+    }
+  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -267,6 +279,7 @@ export function LlmPackApp({ locale, copy }: LlmPackAppProps) {
 
         <div className="relative">
           <input
+            ref={inputRef}
             id="llm-pack-input"
             type="url"
             value={url}
@@ -278,7 +291,7 @@ export function LlmPackApp({ locale, copy }: LlmPackAppProps) {
               if (e.key === 'Enter') handlePack();
             }}
             placeholder={copy.placeholder}
-            className="w-full rounded-lg border border-neutral-300 bg-neutral-50 py-2.5 pl-3.5 pr-9 font-mono text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-neutral-900 focus:bg-white dark:border-neutral-700 dark:bg-[#0d0d0d] dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:border-neutral-400 dark:focus:bg-[#111111]"
+            className="w-full rounded-lg border border-neutral-300 bg-white py-2.5 pl-3.5 pr-9 font-mono text-sm text-neutral-900 shadow-2xs outline-none transition placeholder:text-neutral-500/80 hover:border-neutral-400 focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/10 dark:border-neutral-600 dark:bg-[#1b1b1b] dark:text-neutral-100 dark:placeholder:text-neutral-400 dark:hover:border-neutral-500 dark:focus:border-neutral-300 dark:focus:ring-2 dark:focus:ring-white/15"
           />
           {url && (
             <button
