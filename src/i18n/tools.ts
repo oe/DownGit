@@ -64,6 +64,7 @@ export interface ReleaseStatsCopy {
   h1: string;
   subtitle: string;
   inputLabel: string;
+  examplesLabel: string;
   placeholder: string;
   clearInput: string;
   fetchButton: string;
@@ -222,6 +223,7 @@ const TOOLS_COPY: Record<Locale, ToolsCopyBundle> = {
       subtitle:
         'Inspect exact asset download counts hidden on GitHub’s web UI, filter installers by platform, and copy stable latest download links.',
       inputLabel: 'GitHub repository (owner/repo or URL)',
+      examplesLabel: 'Examples:',
       placeholder: 'cli/cli or https://github.com/cli/cli',
       clearInput: 'Clear',
       fetchButton: 'Fetch Stats',
@@ -384,6 +386,7 @@ const TOOLS_COPY: Record<Locale, ToolsCopyBundle> = {
       subtitle:
         '一键查看 GitHub 网页端未展示的 Release 资产精确下载次数，按文件名筛选安装包并复制稳定的 latest 直链。',
       inputLabel: 'GitHub 仓库（owner/repo 或完整 URL）',
+      examplesLabel: '示例：',
       placeholder: 'cli/cli 或 https://github.com/cli/cli',
       clearInput: '清空',
       fetchButton: '查询下载统计',
@@ -542,6 +545,7 @@ const TOOLS_COPY: Record<Locale, ToolsCopyBundle> = {
       subtitle:
         'GitHub Web UI では非表示の各アセットの正確なダウンロード数を取得し、ファイル名で絞り込んで latest リンクをコピーできます。',
       inputLabel: 'GitHub リポジトリ (owner/repo または URL)',
+      examplesLabel: '例：',
       placeholder: 'cli/cli または https://github.com/cli/cli',
       clearInput: 'クリア',
       fetchButton: '統計を取得',
@@ -700,6 +704,7 @@ const TOOLS_COPY: Record<Locale, ToolsCopyBundle> = {
       subtitle:
         'Veja a contagem exata de downloads de cada asset de Release, filtre por plataforma e copie links estáveis latest.',
       inputLabel: 'Repositório GitHub (owner/repo ou URL)',
+      examplesLabel: 'Exemplos:',
       placeholder: 'cli/cli ou https://github.com/cli/cli',
       clearInput: 'Limpar',
       fetchButton: 'Buscar Dados',
@@ -858,6 +863,7 @@ const TOOLS_COPY: Record<Locale, ToolsCopyBundle> = {
       subtitle:
         'Consulta las descargas exactas ocultas en la web de GitHub, filtra instaladores y copia enlaces estables latest.',
       inputLabel: 'Repositorio GitHub (owner/repo o URL)',
+      examplesLabel: 'Ejemplos:',
       placeholder: 'cli/cli o https://github.com/cli/cli',
       clearInput: 'Limpiar',
       fetchButton: 'Consultar',
@@ -1016,6 +1022,7 @@ const TOOLS_COPY: Record<Locale, ToolsCopyBundle> = {
       subtitle:
         'GitHub 웹에서 숨겨진 각 에셋의 정확한 다운로드 수를 확인하고 파일명으로 필터링해 latest 링크를 복사하세요.',
       inputLabel: 'GitHub 저장소 (owner/repo 또는 URL)',
+      examplesLabel: '예시:',
       placeholder: 'cli/cli 또는 https://github.com/cli/cli',
       clearInput: '지우기',
       fetchButton: '통계 조회',

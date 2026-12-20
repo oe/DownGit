@@ -127,6 +127,19 @@ export function getRepoArchiveUrl(owner: string, repo: string, branch?: string):
   return `https://github.com/${owner}/${repo}/archive/${ref}.zip`;
 }
 
+export interface CdnMirrorItem {
+  id:
+    | 'jsdelivr'
+    | 'jsdelivr-fastly'
+    | 'jsdelivr-gcore'
+    | 'jsdmirror'
+    | 'jsd-onmicrosoft'
+    | 'raw';
+  label: string;
+  region: 'global' | 'cn';
+  url: string;
+}
+
 export interface GitHubLinkOutputs {
   owner: string;
   repo: string;
@@ -136,7 +149,10 @@ export interface GitHubLinkOutputs {
   downgitUrl: string;
   rawUrl?: string;
   jsdelivrUrl?: string;
+  cdnMirrors?: CdnMirrorItem[];
   archiveUrl: string;
+  curlCmd?: string;
+  gitCloneCmd: string;
   sparseCheckoutCmd?: string;
   degitCmd?: string;
 }
@@ -153,6 +169,7 @@ export function buildGitHubLinkOutputs(
   const cleanHome = homePath.startsWith('/') ? homePath : `/${homePath}`;
   const downgitUrl = `${cleanOrigin}${cleanHome}#/home?url=${encodeURIComponent(parsed.rawUrl)}`;
   const archiveUrl = getRepoArchiveUrl(parsed.owner, parsed.repo, parsed.branch || undefined);
+  const gitCloneCmd = `git clone --depth 1 https://github.com/${parsed.owner}/${parsed.repo}.git`;
 
   const outputs: GitHubLinkOutputs = {
     owner: parsed.owner,
@@ -161,14 +178,58 @@ export function buildGitHubLinkOutputs(
     urlType: parsed.urlType,
     decodedResPath: parsed.decodedResPath,
     downgitUrl,
-    archiveUrl
+    archiveUrl,
+    gitCloneCmd
   };
 
   if (parsed.branch && parsed.decodedResPath) {
     const encodedBranch = encodePathSegments(parsed.branch);
     const encodedPath = encodePathSegments(parsed.decodedResPath);
-    outputs.rawUrl = `https://raw.githubusercontent.com/${parsed.owner}/${parsed.repo}/${encodedBranch}/${encodedPath}`;
-    outputs.jsdelivrUrl = `https://cdn.jsdelivr.net/gh/${parsed.owner}/${parsed.repo}@${encodedBranch}/${encodedPath}`;
+    const rawDirectUrl = `https://raw.githubusercontent.com/${parsed.owner}/${parsed.repo}/${encodedBranch}/${encodedPath}`;
+    const jsdelivrDirectUrl = `https://cdn.jsdelivr.net/gh/${parsed.owner}/${parsed.repo}@${encodedBranch}/${encodedPath}`;
+    outputs.rawUrl = rawDirectUrl;
+    outputs.jsdelivrUrl = jsdelivrDirectUrl;
+    outputs.cdnMirrors = [
+      {
+        id: 'jsdelivr',
+        label: 'jsDelivr (Global)',
+        region: 'global',
+        url: jsdelivrDirectUrl
+      },
+      {
+        id: 'jsdelivr-fastly',
+        label: 'jsDelivr Fastly',
+        region: 'cn',
+        url: `https://fastly.jsdelivr.net/gh/${parsed.owner}/${parsed.repo}@${encodedBranch}/${encodedPath}`
+      },
+      {
+        id: 'jsdelivr-gcore',
+        label: 'jsDelivr Gcore',
+        region: 'cn',
+        url: `https://gcore.jsdelivr.net/gh/${parsed.owner}/${parsed.repo}@${encodedBranch}/${encodedPath}`
+      },
+      {
+        id: 'jsdmirror',
+        label: 'JSDMirror',
+        region: 'cn',
+        url: `https://cdn.jsdmirror.com/gh/${parsed.owner}/${parsed.repo}@${encodedBranch}/${encodedPath}`
+      },
+      {
+        id: 'jsd-onmicrosoft',
+        label: 'JSD OnMicrosoft',
+        region: 'cn',
+        url: `https://jsd.onmicrosoft.cn/gh/${parsed.owner}/${parsed.repo}@${encodedBranch}/${encodedPath}`
+      },
+      {
+        id: 'raw',
+        label: 'GitHub Raw',
+        region: 'global',
+        url: rawDirectUrl
+      }
+    ];
+    if (parsed.urlType === 'blob') {
+      outputs.curlCmd = `curl -fsSLO "${rawDirectUrl}"`;
+    }
     outputs.sparseCheckoutCmd = `git clone --depth 1 --filter=blob:none --sparse --branch ${parsed.branch} https://github.com/${parsed.owner}/${parsed.repo}.git && cd ${parsed.repo} && git sparse-checkout set "${parsed.decodedResPath}"`;
     outputs.degitCmd = `npx degit ${parsed.owner}/${parsed.repo}/${parsed.decodedResPath}#${parsed.branch}`;
   }

@@ -397,6 +397,7 @@ export function ReleaseStatsApp({ copy }: ReleaseStatsAppProps) {
               {copy.inputLabel}
             </label>
             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="text-neutral-400 dark:text-neutral-500">{copy.examplesLabel}</span>
               {SAMPLE_REPOS.map((repo) => (
                 <button
                   key={repo}

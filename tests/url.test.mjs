@@ -102,11 +102,34 @@ test('buildGitHubLinkOutputs converts blob, tree, repo root, and slash-branch UR
   );
   assert.equal(blob?.rawUrl, 'https://raw.githubusercontent.com/lodash/lodash/main/lodash.js');
   assert.equal(blob?.jsdelivrUrl, 'https://cdn.jsdelivr.net/gh/lodash/lodash@main/lodash.js');
+  assert.equal(blob?.cdnMirrors?.length, 6);
+  assert.equal(
+    blob?.cdnMirrors?.find((m) => m.id === 'jsdelivr-fastly')?.url,
+    'https://fastly.jsdelivr.net/gh/lodash/lodash@main/lodash.js'
+  );
+  assert.equal(
+    blob?.cdnMirrors?.find((m) => m.id === 'jsdelivr-gcore')?.url,
+    'https://gcore.jsdelivr.net/gh/lodash/lodash@main/lodash.js'
+  );
+  assert.equal(
+    blob?.cdnMirrors?.find((m) => m.id === 'jsdmirror')?.url,
+    'https://cdn.jsdmirror.com/gh/lodash/lodash@main/lodash.js'
+  );
+  assert.equal(
+    blob?.cdnMirrors?.find((m) => m.id === 'jsd-onmicrosoft')?.url,
+    'https://jsd.onmicrosoft.cn/gh/lodash/lodash@main/lodash.js'
+  );
+  assert.equal(
+    blob?.curlCmd,
+    'curl -fsSLO "https://raw.githubusercontent.com/lodash/lodash/main/lodash.js"'
+  );
   assert.equal(blob?.archiveUrl, 'https://github.com/lodash/lodash/archive/main.zip');
   assert.equal(blob?.degitCmd, 'npx degit lodash/lodash/lodash.js#main');
 
   const tree = buildGitHubLinkOutputs('https://github.com/vercel/next.js/tree/canary/examples/hello-world');
   assert.equal(tree?.urlType, 'tree');
+  assert.equal(tree?.curlCmd, undefined);
+  assert.equal(tree?.cdnMirrors?.length, 6);
   assert.equal(
     tree?.sparseCheckoutCmd,
     'git clone --depth 1 --filter=blob:none --sparse --branch canary https://github.com/vercel/next.js.git && cd next.js && git sparse-checkout set "examples/hello-world"'
@@ -116,6 +139,8 @@ test('buildGitHubLinkOutputs converts blob, tree, repo root, and slash-branch UR
   const root = buildGitHubLinkOutputs('https://github.com/oe/DownGit');
   assert.equal(root?.rawUrl, undefined);
   assert.equal(root?.jsdelivrUrl, undefined);
+  assert.equal(root?.cdnMirrors, undefined);
+  assert.equal(root?.gitCloneCmd, 'git clone --depth 1 https://github.com/oe/DownGit.git');
   assert.equal(root?.sparseCheckoutCmd, undefined);
   assert.equal(root?.archiveUrl, 'https://github.com/oe/DownGit/archive/HEAD.zip');
 });
