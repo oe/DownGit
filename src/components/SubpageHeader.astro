@@ -47,18 +47,6 @@ const toolsPath = getLocalePath(locale, '/tools/');
       >
         {sub.nav.downloader}
       </a>
-      <a
-        href={guidesPath}
-        aria-current={active === 'guides' ? 'page' : undefined}
-        class:list={[
-          'whitespace-nowrap transition hover:text-neutral-900 dark:hover:text-neutral-100',
-          active === 'guides'
-            ? 'text-neutral-900 dark:text-neutral-100'
-            : 'text-neutral-500 dark:text-neutral-400'
-        ]}
-      >
-        {sub.nav.guides}
-      </a>
       <div class="group relative">
         <a
           href={toolsPath}
@@ -96,6 +84,18 @@ const toolsPath = getLocalePath(locale, '/tools/');
           </div>
         </div>
       </div>
+      <a
+        href={guidesPath}
+        aria-current={active === 'guides' ? 'page' : undefined}
+        class:list={[
+          'whitespace-nowrap transition hover:text-neutral-900 dark:hover:text-neutral-100',
+          active === 'guides'
+            ? 'text-neutral-900 dark:text-neutral-100'
+            : 'text-neutral-500 dark:text-neutral-400'
+        ]}
+      >
+        {sub.nav.guides}
+      </a>
     </nav>
   </div>
 

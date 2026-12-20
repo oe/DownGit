@@ -1,5 +1,6 @@
 ---
 import { getCopy, getLocalePath, type Locale } from '../i18n';
+import { getGuideBySlug } from '../data/guides';
 import { getToolsCopy } from '../i18n/tools';
 import {
   buildUtmUrl,
@@ -23,6 +24,13 @@ const tier1Tools = getLocalizedTier1Tools(locale);
 
 const siteHref = Astro.site ? Astro.site.href : 'https://downgit.evecalm.com/';
 const bookmarkletHref = `javascript:void(window.open('${siteHref}#/home?url='+encodeURIComponent(location.href),'_blank'))`;
+
+const FAQ_GUIDE_SLUGS: Record<number, string> = {
+  0: 'downgit-vs-sparse-checkout-vs-degit',
+  1: 'github-api-rate-limit',
+  2: 'download-private-github-folder',
+  3: 'shareable-download-link'
+};
 ---
 
 <div class="mx-auto w-full max-w-5xl px-4 pb-12 sm:px-6">
@@ -89,36 +97,36 @@ const bookmarkletHref = `javascript:void(window.open('${siteHref}#/home?url='+en
     </div>
   </section>
 
-  <!-- Guides & Link Tools (SEO / GEO / AEO) -->
+  <!-- Link Tools & Guides (SEO / GEO / AEO) -->
   <section aria-labelledby="resources-heading" class="mt-8 border-t border-neutral-200/80 pt-8 dark:border-neutral-800/80">
     <div class="grid gap-4 sm:grid-cols-2">
-      <a
-        href={guidesPath}
-        class="group block rounded-xl border border-neutral-200 bg-white p-4 transition hover:border-neutral-300 hover:bg-neutral-50 dark:border-neutral-800 dark:bg-[#141414] dark:hover:border-neutral-700 dark:hover:bg-neutral-900"
-      >
-        <div class="flex items-center justify-between text-sm font-medium text-neutral-900 dark:text-neutral-100">
-          <h2 id="resources-heading" class="text-sm font-semibold tracking-tight">
-            {t.guidesCardTitle}
-          </h2>
-          <span class="text-neutral-400 transition group-hover:translate-x-0.5">&rarr;</span>
-        </div>
-        <p class="mt-1.5 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
-          {t.guidesCardDesc}
-        </p>
-      </a>
-
       <a
         href={toolsPath}
         class="group block rounded-xl border border-neutral-200 bg-white p-4 transition hover:border-neutral-300 hover:bg-neutral-50 dark:border-neutral-800 dark:bg-[#141414] dark:hover:border-neutral-700 dark:hover:bg-neutral-900"
       >
         <div class="flex items-center justify-between text-sm font-medium text-neutral-900 dark:text-neutral-100">
-          <h2 class="text-sm font-semibold tracking-tight">
+          <h2 id="resources-heading" class="text-sm font-semibold tracking-tight">
             {toolsHub.h1}
           </h2>
           <span class="text-neutral-400 transition group-hover:translate-x-0.5">&rarr;</span>
         </div>
         <p class="mt-1.5 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
           {toolsHub.subtitle}
+        </p>
+      </a>
+
+      <a
+        href={guidesPath}
+        class="group block rounded-xl border border-neutral-200 bg-white p-4 transition hover:border-neutral-300 hover:bg-neutral-50 dark:border-neutral-800 dark:bg-[#141414] dark:hover:border-neutral-700 dark:hover:bg-neutral-900"
+      >
+        <div class="flex items-center justify-between text-sm font-medium text-neutral-900 dark:text-neutral-100">
+          <h2 class="text-sm font-semibold tracking-tight">
+            {t.guidesCardTitle}
+          </h2>
+          <span class="text-neutral-400 transition group-hover:translate-x-0.5">&rarr;</span>
+        </div>
+        <p class="mt-1.5 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
+          {t.guidesCardDesc}
         </p>
       </a>
     </div>
@@ -130,17 +138,30 @@ const bookmarkletHref = `javascript:void(window.open('${siteHref}#/home?url='+en
       {t.faqTitle}
     </h2>
     <div class="mt-4 divide-y divide-neutral-200 rounded-xl border border-neutral-200 bg-white dark:divide-neutral-800 dark:border-neutral-800 dark:bg-[#141414]">
-      {t.faqs.map((item) => (
-        <details class="group p-4 sm:px-5">
-          <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-neutral-900 transition hover:text-neutral-600 dark:text-neutral-100 dark:hover:text-neutral-300">
-            <span>{item.q}</span>
-            <span class="shrink-0 text-neutral-400 transition group-open:rotate-45">+</span>
-          </summary>
-          <p class="mt-2.5 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
-            {item.a}
-          </p>
-        </details>
-      ))}
+      {t.faqs.map((item, idx) => {
+        const relatedGuide = FAQ_GUIDE_SLUGS[idx] ? getGuideBySlug(FAQ_GUIDE_SLUGS[idx], locale) : undefined;
+        return (
+          <details class="group p-4 sm:px-5">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-neutral-900 transition hover:text-neutral-600 dark:text-neutral-100 dark:hover:text-neutral-300">
+              <span>{item.q}</span>
+              <span class="shrink-0 text-neutral-400 transition group-open:rotate-45">+</span>
+            </summary>
+            <p class="mt-2.5 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
+              {item.a}
+            </p>
+            {relatedGuide && (
+              <p class="mt-2 text-xs">
+                <a
+                  href={getLocalePath(locale, `/guides/${relatedGuide.slug}/`)}
+                  class="inline-flex items-center gap-1 font-medium text-neutral-800 underline decoration-neutral-300 underline-offset-4 transition hover:text-neutral-950 hover:decoration-neutral-900 dark:text-neutral-200 dark:decoration-neutral-700 dark:hover:text-white dark:hover:decoration-neutral-300"
+                >
+                  {relatedGuide.title} &rarr;
+                </a>
+              </p>
+            )}
+          </details>
+        );
+      })}
     </div>
   </section>
 
